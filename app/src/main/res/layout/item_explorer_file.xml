@@ -30,7 +30,9 @@
         <FrameLayout
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="@color/surface_high">
+            android:background="@drawable/bg_elevated_md"
+        android:elevation="4dp"
+        android:clipToOutline="true">
             <ImageView
                 android:id="@+id/file_icon"
                 android:layout_width="24dp"

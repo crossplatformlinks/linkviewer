@@ -9,7 +9,7 @@
         android:id="@+id/appBarLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/surface"
+        android:background="@drawable/bg_elevated_md" android:elevation="4dp" android:clipToOutline="true"
         app:layout_constraintTop_toTopOf="parent">
 
         <!-- Top Bar -->
@@ -60,7 +60,7 @@
                 android:id="@+id/search_edit"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_stroke"
+                android:background="@drawable/bg_elevated_md" android:elevation="4dp" android:clipToOutline="true"
                 android:padding="@dimen/spacing_sm"
                 android:hint="@string/search_hint"
                 android:textColor="@color/text_primary"
@@ -140,7 +140,7 @@
         android:id="@+id/bottom_action_bar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:background="@color/surface"
+        android:background="@drawable/bg_elevated_md" android:elevation="4dp" android:clipToOutline="true"
         android:padding="@dimen/spacing_md"
         app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
         app:layout_constraintEnd_toEndOf="parent"

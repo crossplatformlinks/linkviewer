@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <inset android:insetLeft="8dp" android:insetRight="8dp">
+            <shape android:shape="rectangle">
+                <gradient android:angle="270" android:startColor="@color/surface_gradient_start" android:endColor="@color/surface_gradient_end" android:type="linear" />
+                <corners android:radius="@dimen/corner_radius_md" />
+            </shape>
+        </inset>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

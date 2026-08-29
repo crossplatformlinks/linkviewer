@@ -10,7 +10,7 @@
         android:id="@+id/search_input"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_stroke"
+        android:background="@drawable/bg_elevated_lg" android:elevation="8dp" android:clipToOutline="true"
         android:drawableStart="@drawable/ic_search"
         android:drawablePadding="@dimen/spacing_sm"
         android:hint="@string/search_hint"

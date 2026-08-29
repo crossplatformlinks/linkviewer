@@ -10,7 +10,9 @@
         android:id="@+id/thumbnail"
         android:layout_width="match_parent"
         android:layout_height="150dp"
-        android:background="@color/surface_high"
+        android:background="@drawable/bg_elevated_md"
+        android:elevation="4dp"
+        android:clipToOutline="true"
         android:contentDescription="@string/cd_thumbnail"
         android:scaleType="centerCrop"
         android:src="@drawable/ic_document" />

@@ -19,7 +19,7 @@
             android:id="@+id/btn_back"
             android:layout_width="34dp"
             android:layout_height="34dp"
-            android:background="@drawable/bg_surface_2"
+            android:background="@drawable/bg_elevated_md" android:elevation="4dp" android:clipToOutline="true"
             android:src="@drawable/ic_arrow_back"
             app:tint="@color/text_dim" />
         <TextView
@@ -38,7 +38,7 @@
             android:id="@+id/btn_clear"
             android:layout_width="34dp"
             android:layout_height="34dp"
-            android:background="@drawable/bg_surface_2"
+            android:background="@drawable/bg_elevated_md" android:elevation="4dp" android:clipToOutline="true"
             android:src="@drawable/ic_close"
             app:tint="@color/text_dim" />
     </LinearLayout>

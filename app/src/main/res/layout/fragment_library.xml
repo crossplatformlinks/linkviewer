@@ -13,7 +13,7 @@
         android:layout_marginStart="@dimen/spacing_md"
         android:layout_marginTop="@dimen/spacing_sm"
         android:layout_marginEnd="@dimen/spacing_md"
-        android:background="@drawable/bg_stroke"
+        android:background="@drawable/bg_elevated_md" android:elevation="4dp" android:clipToOutline="true"
         android:drawableStart="@drawable/ic_search"
         android:drawablePadding="@dimen/spacing_sm"
         android:hint="@string/library_search_hint"
