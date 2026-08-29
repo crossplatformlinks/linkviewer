@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/black">
+
+    <ScrollView
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        android:scrollbars="none"
+        app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="@dimen/spacing_lg">
+
+            <!-- Reading -->
+            <TextView
+                style="@style/TextAppearance.LinkViewer.Section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/spacing_md"
+                android:paddingTop="@dimen/spacing_md"
+                android:paddingEnd="@dimen/spacing_md"
+                android:text="@string/settings_reading" />
+
+            <LinearLayout
+                android:id="@+id/row_theme"
+                style="@style/SettingsRow">
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/settings_theme" />
+                <TextView
+                    android:id="@+id/value_theme"
+                    style="@style/SettingsRowValue"
+                    tools:text="Dark" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/row_zoom"
+                style="@style/SettingsRow">
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/settings_zoom" />
+                <TextView
+                    android:id="@+id/value_zoom"
+                    style="@style/SettingsRowValue"
+                    tools:text="Fit to page" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/row_scroll_mode"
+                style="@style/SettingsRow">
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/settings_scroll_mode" />
+                <TextView
+                    android:id="@+id/value_scroll_mode"
+                    style="@style/SettingsRowValue"
+                    tools:text="Continuous scroll" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/row_keep_screen_on"
+                style="@style/SettingsRow">
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/settings_keep_screen_on" />
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/switch_keep_screen_on"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/row_toolbar_delay"
+                style="@style/SettingsRow">
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/settings_toolbar_delay" />
+                <TextView
+                    android:id="@+id/value_toolbar_delay"
+                    style="@style/SettingsRowValue"
+                    tools:text="5 seconds" />
+            </LinearLayout>
+
+            <!-- Library -->
+            <TextView
+                style="@style/TextAppearance.LinkViewer.Section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/spacing_md"
+                android:paddingTop="@dimen/spacing_lg"
+                android:paddingEnd="@dimen/spacing_md"
+                android:text="@string/settings_library" />
+
+            <LinearLayout
+                android:id="@+id/row_default_view"
+                style="@style/SettingsRow">
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/settings_default_view" />
+                <TextView
+                    android:id="@+id/value_default_view"
+                    style="@style/SettingsRowValue"
+                    tools:text="Grid" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/row_thumbnails"
+                style="@style/SettingsRow">
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/settings_thumbnails" />
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/switch_thumbnails"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <!-- Storage -->
+            <TextView
+                style="@style/TextAppearance.LinkViewer.Section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/spacing_md"
+                android:paddingTop="@dimen/spacing_lg"
+                android:paddingEnd="@dimen/spacing_md"
+                android:text="@string/settings_storage" />
+
+            <LinearLayout
+                android:id="@+id/row_full_file_access"
+                style="@style/SettingsRow"
+                android:visibility="gone">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView
+                        style="@style/SettingsRowTitle"
+                        android:text="@string/settings_full_file_access" />
+                    <TextView
+                        style="@style/SettingsRowSubtitle"
+                        android:text="@string/settings_full_file_access_summary" />
+                </LinearLayout>
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/switch_full_file_access"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <!-- Ads -->
+            <TextView
+                style="@style/TextAppearance.LinkViewer.Section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/spacing_md"
+                android:paddingTop="@dimen/spacing_lg"
+                android:paddingEnd="@dimen/spacing_md"
+                android:text="@string/settings_ads" />
+
+            <LinearLayout
+                android:id="@+id/row_remove_ads"
+                style="@style/SettingsRow"
+                android:alpha="0.5">
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/settings_remove_ads" />
+                <TextView
+                    android:id="@+id/value_remove_ads"
+                    style="@style/SettingsRowValue"
+                    android:text="@string/settings_remove_ads_coming_soon" />
+            </LinearLayout>
+
+            <!-- Data -->
+            <TextView
+                style="@style/TextAppearance.LinkViewer.Section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/spacing_md"
+                android:paddingTop="@dimen/spacing_lg"
+                android:paddingEnd="@dimen/spacing_md"
+                android:text="@string/settings_data" />
+
+            <LinearLayout
+                android:id="@+id/row_clear_recent"
+                style="@style/SettingsRow">
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/settings_clear_recent" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/row_reset_data"
+                style="@style/SettingsRow">
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/settings_reset_data"
+                    android:textColor="@color/error" />
+            </LinearLayout>
+
+            <!-- About -->
+            <TextView
+                style="@style/TextAppearance.LinkViewer.Section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/spacing_md"
+                android:paddingTop="@dimen/spacing_lg"
+                android:paddingEnd="@dimen/spacing_md"
+                android:text="@string/settings_about" />
+
+            <LinearLayout
+                android:id="@+id/row_about"
+                style="@style/SettingsRow">
+                <TextView
+                    style="@style/SettingsRowTitle"
+                    android:text="@string/nav_about" />
+                <TextView
+                    android:id="@+id/value_version"
+                    style="@style/SettingsRowValue"
+                    tools:text="v1.0.0" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Fixed AdMob banner, pinned to the bottom. -->
+    <include
+        android:id="@+id/ad_banner_container"
+        layout="@layout/view_ad_banner"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/banner_height"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+</androidx.constraintlayout.widget.ConstraintLayout>

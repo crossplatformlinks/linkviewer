@@ -1,0 +1,555 @@
+package com.linkecosystem.linkviewer.ui.reader
+
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
+import android.os.Bundle
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.widget.PopupMenu
+import android.widget.Toast
+import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.linkecosystem.linkviewer.R
+import com.linkecosystem.linkviewer.ads.Ads
+import com.linkecosystem.linkviewer.data.model.Bookmark
+import com.linkecosystem.linkviewer.data.model.ColorMode
+import com.linkecosystem.linkviewer.data.model.ReadingMode
+import com.linkecosystem.linkviewer.databinding.ActivityReaderBinding
+import com.linkecosystem.linkviewer.databinding.DialogPageJumpBinding
+import com.linkecosystem.linkviewer.databinding.DialogSearchBinding
+import com.linkecosystem.linkviewer.utils.PdfTextIndex
+import com.rajat.pdfviewer.PdfRendererView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Continuous-scroll PDF reader with auto-hiding chrome, page slider, in-document
+ * search, bookmarks, per-file night/sepia rendering and the always-visible
+ * fixed AdMob banner strip below the canvas.
+ */
+class ReaderActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityReaderBinding
+    private val viewModel: ReaderViewModel by viewModels {
+        ReaderViewModel.factory(loadRequestFrom(intent))
+    }
+
+    private var totalPages = 0
+    private var currentPage = 0
+    private var searchMatches: List<PdfTextIndex.Match> = emptyList()
+    private var searchIndex = -1
+    private var hideJob: Job? = null
+    private var sliderTracking = false
+    private var toolbarVisible = true
+    private val firstRenderDone = AtomicBoolean(false)
+    private var viewerReady = false
+    private var revealListenerAttached = false
+    private var activeSearchDialog: androidx.appcompat.app.AlertDialog? = null
+    private var activeSearchBinding: DialogSearchBinding? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityReaderBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        Ads.attach(binding.adBannerContainer.adBanner)
+        setupViewerCallbacks()
+        setupChrome()
+        observeState()
+    }
+
+    // ------------------------------------------------------------------ pdf viewer
+
+    private fun setupViewerCallbacks() {
+        val pdf = binding.pdfView
+        pdf.statusListener = object : PdfRendererView.StatusCallBack {
+            override fun onPdfLoadSuccess(absolutePath: String) {
+                viewerReady = true
+                totalPages = pdf.totalPageCount
+                binding.pageSlider.max = (totalPages - 1).coerceAtLeast(0)
+                viewModel.setPageCount(totalPages)
+                attachCanvasRevealListener()
+            }
+
+            override fun onError(error: Throwable) {
+                runOnUiThread {
+                    Toast.makeText(this@ReaderActivity, R.string.reader_open_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+
+            override fun onPdfRenderSuccess() {
+                if (firstRenderDone.compareAndSet(false, true)) {
+                    val initial = viewModel.effectiveSettings.value.lastReadPage
+                    if (initial in 0 until totalPages) {
+                        binding.pdfView.jumpToPage(initial, smoothScroll = false)
+                    }
+                }
+            }
+
+            override fun onPageChanged(page: Int, total: Int) {
+                runOnUiThread { handlePageChanged(page, total) }
+            }
+        }
+    }
+
+    private fun handlePageChanged(page: Int, total: Int) {
+        // PdfRendererView reports 1-based pages; we keep everything 0-based internally.
+        currentPage = (page - 1).coerceAtLeast(0)
+        totalPages = total
+        binding.pageSlider.max = (total - 1).coerceAtLeast(0)
+        if (!sliderTracking) {
+            binding.pageSlider.progress = currentPage.coerceIn(0, (total - 1).coerceAtLeast(0))
+        }
+        binding.pageIndicator.text = getString(R.string.reader_page_of, currentPage + 1, total)
+        viewModel.setLastReadPage(currentPage)
+        viewModel.setPageCount(total)
+        updateBookmarkIcon()
+        refreshSearchStatusIfOpen()
+    }
+
+    private fun refreshSearchStatusIfOpen() {
+        val binding = activeSearchBinding ?: return
+        if (searchMatches.isEmpty()) return
+        // Keep "Match x of y" in sync as the user scrolls pages directly.
+        val idx = searchMatches.indexOfFirst { it.page == currentPage }
+        if (idx >= 0) searchIndex = idx
+        updateSearchStatus(binding)
+    }
+
+    // ------------------------------------------------------------------ chrome
+
+    private fun setupChrome() {
+        binding.btnBack.setOnClickListener { finish() }
+        binding.btnSearch.setOnClickListener { showSearchDialog() }
+        binding.btnBookmark.setOnClickListener { toggleBookmark() }
+        binding.btnOverflow.setOnClickListener { showPopupMenu(binding.btnOverflow) }
+
+        binding.btnPrevPage.setOnClickListener { binding.pdfView.scrollToPreviousPage() }
+        binding.btnNextPage.setOnClickListener { binding.pdfView.scrollToNextPage() }
+
+        binding.pageSlider.setOnSeekBarChangeListener(object :
+            android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(
+                seekBar: android.widget.SeekBar,
+                progress: Int,
+                fromUser: Boolean
+            ) {
+                if (fromUser && !sliderTracking) {
+                    binding.pdfView.jumpToPage(progress, smoothScroll = true)
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar) {
+                sliderTracking = true
+            }
+
+            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar) {
+                sliderTracking = false
+            }
+        })
+
+        // Tap or touch the page area to reveal the toolbar; the listener is
+        // attached to the inner RecyclerView (attached once the pdf loads) because
+        // the RecyclerView consumes all MotionEvents before the parent FrameLayout
+        // ever sees them.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.CREATED) {
+                viewModel.document.collect { doc ->
+                    if (doc != null) binding.readerTitle.text = doc.filename
+                }
+            }
+        }
+    }
+
+    /**
+     * Attaches the tap-to-reveal listener to the PDF RecyclerView. Single tap
+     * always shows the chrome (never hides it) and re-arms the auto-hide timer,
+     * so controls reappear on tap and disappear again after the delay.
+     */
+    private fun attachCanvasRevealListener() {
+        if (revealListenerAttached) return
+        revealListenerAttached = true
+        binding.pdfView.recyclerView.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                revealChrome()
+            }
+            false
+        }
+    }
+
+    private fun revealChrome() {
+        if (!toolbarVisible) {
+            toolbarVisible = true
+            binding.readerToolbar.isVisible = true
+            binding.readerBottomBar.isVisible = true
+        }
+        scheduleAutoHide()
+    }
+
+    private fun scheduleAutoHide() {
+        hideJob?.cancel()
+        hideJob = lifecycleScope.launch {
+            delay(viewModel.effectiveSettings.value.toolbarDelaySeconds * 1000L)
+            if (toolbarVisible) {
+                toolbarVisible = false
+                binding.readerToolbar.isVisible = false
+                binding.readerBottomBar.isVisible = false
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ state
+
+    private fun observeState() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.CREATED) {
+                launch {
+                    viewModel.effectiveSettings.collect { settings ->
+                        applyColorMode(settings.colorMode)
+                        val singlePage = settings.readingMode == ReadingMode.SINGLE_PAGE
+                        binding.btnPrevPage.isVisible = singlePage
+                        binding.btnNextPage.isVisible = singlePage
+                        if (viewerReady) {
+                            // Pages render at ~view-width resolution and zoom is pure
+                            // canvas scaling (no re-render), so capping the max keeps
+                            // the content readable instead of hopelessly pixelated.
+                            binding.pdfView.recyclerView.setMaxZoomScale(MAX_ZOOM_SCALE)
+                        }
+                        if (settings.keepScreenOn) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                    }
+                }
+                launch {
+                    viewModel.fileCache.collect { file ->
+                        if (file != null) {
+                            binding.pdfView.initWithFile(file)
+                        }
+                    }
+                }
+                launch {
+                    viewModel.bookmarks.collect { updateBookmarkIcon() }
+                }
+            }
+        }
+    }
+
+    private fun applyColorMode(mode: ColorMode) {
+        if (!viewerReady) return
+        val target = binding.pdfView.recyclerView
+        when (mode) {
+            ColorMode.DARK -> target.setLayerType(View.LAYER_TYPE_NONE, null)
+            ColorMode.NIGHT -> {
+                val paint = Paint().apply {
+                    colorFilter = ColorMatrixColorFilter(
+                        ColorMatrix(floatArrayOf(
+                            -1f, 0f, 0f, 0f, 255f,
+                            0f, -1f, 0f, 0f, 255f,
+                            0f, 0f, -1f, 0f, 255f,
+                            0f, 0f, 0f, 1f, 0f
+                        ))
+                    )
+                }
+                target.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
+            }
+            ColorMode.SEPIA -> {
+                val paint = Paint().apply {
+                    colorFilter = ColorMatrixColorFilter(
+                        ColorMatrix(floatArrayOf(
+                            0.393f, 0.769f, 0.189f, 0f, 0f,
+                            0.349f, 0.686f, 0.168f, 0f, 0f,
+                            0.272f, 0.534f, 0.131f, 0f, 0f,
+                            0f, 0f, 0f, 1f, 0f
+                        ))
+                    )
+                }
+                target.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ bookmarks
+
+    private fun toggleBookmark() {
+        lifecycleScope.launch {
+            val isBookmarked = viewModel.isBookmarked(currentPage)
+            if (isBookmarked) {
+                viewModel.removeBookmarkByPage(currentPage)
+                Toast.makeText(this@ReaderActivity, R.string.bookmark_removed, Toast.LENGTH_SHORT).show()
+            } else {
+                val added = viewModel.addBookmark(currentPage)
+                Toast.makeText(
+                    this@ReaderActivity,
+                    if (added) getString(R.string.reader_bookmark_added, currentPage + 1)
+                    else getString(R.string.reader_bookmark_exists, currentPage + 1),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private fun updateBookmarkIcon() {
+        val bookmarked = viewModel.bookmarks.value.any { it.pageNumber == currentPage }
+        binding.btnBookmark.setImageResource(
+            if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark
+        )
+    }
+
+    // ------------------------------------------------------------------ search
+
+    private fun showSearchDialog() {
+        val dialogBinding = DialogSearchBinding.inflate(layoutInflater)
+        val adapter = SearchResultAdapter { match ->
+            binding.pdfView.jumpToPage(match.page, smoothScroll = true)
+            searchIndex = searchMatches.indexOf(match)
+            updateSearchStatus(dialogBinding)
+        }
+        dialogBinding.searchResults.layoutManager = LinearLayoutManager(this)
+        dialogBinding.searchResults.adapter = adapter
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.reader_search_in_doc)
+            .setView(dialogBinding.root)
+            .setNegativeButton(R.string.close) { d, _ -> d.dismiss() }
+            .create()
+        activeSearchDialog = dialog
+        activeSearchBinding = dialogBinding
+        dialog.setOnDismissListener {
+            activeSearchDialog = null
+            activeSearchBinding = null
+        }
+        dialog.show()
+
+        dialogBinding.searchInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                runSearch(dialogBinding, adapter)
+                true
+            } else false
+        }
+        dialogBinding.searchPrev.setOnClickListener { navigateMatch(-1) }
+        dialogBinding.searchNext.setOnClickListener { navigateMatch(1) }
+    }
+
+    private fun runSearch(dialogBinding: DialogSearchBinding, adapter: SearchResultAdapter) {
+        val query = dialogBinding.searchInput.text?.toString()?.trim().orEmpty()
+        if (query.isEmpty()) return
+        lifecycleScope.launch {
+            val matches = withContext(Dispatchers.IO) {
+                viewModel.search(query)
+            }
+            searchMatches = matches
+            searchIndex = if (matches.isEmpty()) -1 else 0
+            adapter.setQuery(query)
+            adapter.submitList(matches)
+            updateSearchStatus(dialogBinding)
+            if (matches.isNotEmpty()) {
+                binding.pdfView.jumpToPage(matches[0].page, smoothScroll = true)
+            }
+        }
+    }
+
+    private fun navigateMatch(direction: Int) {
+        if (searchMatches.isEmpty()) return
+        searchIndex = (searchIndex + direction + searchMatches.size) % searchMatches.size
+        val page = searchMatches[searchIndex].page
+        binding.pdfView.jumpToPage(page, smoothScroll = true)
+        // status is updated on next page change via handlePageChanged
+    }
+
+    private fun updateSearchStatus(dialogBinding: DialogSearchBinding) {
+        dialogBinding.searchStatus.text = if (searchMatches.isEmpty()) {
+            getString(R.string.reader_no_search_matches)
+        } else {
+            getString(R.string.reader_search_match, searchIndex + 1, searchMatches.size)
+        }
+    }
+
+    // ------------------------------------------------------------------ overflow / sheets
+
+    private fun showPopupMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.inflate(R.menu.reader_menu)
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.action_night_mode -> {
+                    val current = viewModel.effectiveSettings.value.colorMode
+                    viewModel.setColorMode(
+                        if (current == ColorMode.NIGHT) ColorMode.DARK else ColorMode.NIGHT
+                    )
+                    true
+                }
+                R.id.action_page_overview -> { showThumbnailsSheet(); true }
+                R.id.action_jump_to_page -> { showJumpToPageDialog(); true }
+                R.id.action_bookmarks -> { showBookmarksSheet(); true }
+                R.id.action_file_settings -> { showFileSettingsSheet(); true }
+                R.id.action_share -> { sharePdf(); true }
+                R.id.action_open_with -> { openWith(); true }
+                else -> false
+            }
+        }
+        popup.show()
+    }
+
+    private fun showFileSettingsSheet() {
+        val settings = viewModel.effectiveSettings.value
+        val sheet = FileSettingsBottomSheet().apply {
+            configure(
+                lastReadPage = settings.lastReadPage,
+                colorMode = settings.colorMode,
+                readingMode = settings.readingMode,
+                zoom = settings.zoom,
+                colorOverride = settings.colorOverride,
+                readingOverride = settings.readingOverride
+            )
+            setListener(object : FileSettingsBottomSheet.Listener {
+                override fun onReadingModeChanged(mode: ReadingMode?) = viewModel.setReadingMode(mode)
+                override fun onColorModeChanged(mode: ColorMode?) = viewModel.setColorMode(mode)
+                override fun onZoomChanged(zoom: Float) = viewModel.setZoom(zoom)
+                override fun onResetToGlobalDefaults() = viewModel.resetToGlobalDefaults()
+            })
+        }
+        // Fresh instance every time: re-showing a previously shown DialogFragment
+        // is unsupported and silently fails on the 2nd+ open.
+        sheet.show(supportFragmentManager, FileSettingsBottomSheet.TAG)
+    }
+
+    private fun showBookmarksSheet() {
+        val sheet = BookmarksBottomSheet().apply {
+            submit(viewModel.bookmarks.value)
+            setListener(object : BookmarksBottomSheet.Listener {
+                override fun onBookmarkClick(bookmark: Bookmark) {
+                    binding.pdfView.jumpToPage(bookmark.pageNumber, smoothScroll = true)
+                }
+            })
+        }
+        sheet.show(supportFragmentManager, BookmarksBottomSheet.TAG)
+    }
+
+    private fun showThumbnailsSheet() {
+        val sheet = ThumbnailsBottomSheet().apply {
+            configure(viewModel.fileCache.value, totalPages)
+            setListener(object : ThumbnailsBottomSheet.Listener {
+                override fun onPageClick(page: Int) {
+                    binding.pdfView.jumpToPage(page, smoothScroll = true)
+                }
+            })
+        }
+        sheet.show(supportFragmentManager, ThumbnailsBottomSheet.TAG)
+    }
+
+    private fun showJumpToPageDialog() {
+        val dialogBinding = DialogPageJumpBinding.inflate(layoutInflater)
+        dialogBinding.jumpInputLayout.hint =
+            getString(R.string.reader_page_placeholder, totalPages)
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.reader_jump_to_page)
+            .setView(dialogBinding.root)
+            .setPositiveButton(R.string.go) { _, _ ->
+                val target = dialogBinding.jumpInput.text?.toString()?.trim()?.toIntOrNull()
+                if (target != null && target in 1..totalPages) {
+                    binding.pdfView.jumpToPage(target - 1, smoothScroll = true)
+                } else {
+                    Toast.makeText(this, R.string.reader_page_out_of_range, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        dialog.show()
+    }
+
+    private fun sharePdf() {
+        val uri = android.net.Uri.parse(viewModel.document.value?.uri)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(intent, getString(R.string.reader_share_sheet)))
+    }
+
+    private fun openWith() {
+        val uri = android.net.Uri.parse(viewModel.document.value?.uri)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/pdf")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            Toast.makeText(this, R.string.reader_open_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // ------------------------------------------------------------------ lifecycle
+
+    override fun onStop() {
+        super.onStop()
+        // Flush the last-read page immediately (the debounced save may be pending).
+        viewModel.updateFileSettings { it.copy(lastReadPage = currentPage) }
+    }
+
+    override fun onDestroy() {
+        hideJob?.cancel()
+        activeSearchDialog?.dismiss()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val EXTRA_DOC_ID = "extra_doc_id"
+        private const val EXTRA_URI = "extra_uri"
+        private const val EXTRA_PAGE = "extra_page"
+
+        // Pages render at ~view-width resolution; canvas zoom only scales the same
+        // bitmap, so 2.5x keeps text readable without the 3-5x pixelation.
+        private const val MAX_ZOOM_SCALE = 2.5f
+
+        fun launch(context: Context, documentId: Long, initialPage: Int? = null) {
+            context.startActivity(
+                Intent(context, ReaderActivity::class.java).apply {
+                    putExtra(EXTRA_DOC_ID, documentId)
+                    if (initialPage != null) putExtra(EXTRA_PAGE, initialPage)
+                }
+            )
+        }
+
+        fun launch(context: Context, uri: String) {
+            context.startActivity(
+                Intent(context, ReaderActivity::class.java).putExtra(EXTRA_URI, uri)
+            )
+        }
+
+        private fun loadRequestFrom(intent: Intent): LoadRequest {
+            return if (intent.hasExtra(EXTRA_DOC_ID)) {
+                LoadRequest.ById(
+                    intent.getLongExtra(EXTRA_DOC_ID, -1L),
+                    intent.getIntExtra(EXTRA_PAGE, -1).takeIf { it >= 0 }
+                )
+            } else {
+                LoadRequest.ByUri(
+                    intent.getStringExtra(EXTRA_URI)
+                        ?: intent.data?.toString()
+                        ?: "content://invalid"
+                )
+            }
+        }
+    }
+}

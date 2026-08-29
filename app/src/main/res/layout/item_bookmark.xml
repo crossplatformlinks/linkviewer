@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_ripple_surface"
+    android:orientation="vertical"
+    android:padding="@dimen/spacing_sm">
+
+    <TextView
+        android:id="@+id/item_page"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/jetbrains_mono"
+        android:textColor="@color/accent"
+        android:textSize="@dimen/text_md"
+        tools:text="PAGE 12" />
+
+    <TextView
+        android:id="@+id/item_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/spacing_xxs"
+        android:fontFamily="@font/inter"
+        android:maxLines="1"
+        android:textColor="@color/text_primary"
+        android:textSize="@dimen/text_md"
+        tools:text="Quarterly figures" />
+
+    <TextView
+        android:id="@+id/item_filename"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="middle"
+        android:fontFamily="@font/jetbrains_mono"
+        android:maxLines="1"
+        android:textColor="@color/text_muted"
+        android:textSize="@dimen/text_xs"
+        tools:text="quarterly-report.pdf" />
+
+    <TextView
+        android:id="@+id/item_created"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/spacing_xxs"
+        android:fontFamily="@font/jetbrains_mono"
+        android:textColor="@color/text_muted"
+        android:textSize="@dimen/text_xs"
+        tools:text="Aug 23, 2026" />
+</LinearLayout>

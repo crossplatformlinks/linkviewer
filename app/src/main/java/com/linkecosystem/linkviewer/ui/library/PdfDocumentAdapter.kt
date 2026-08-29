@@ -1,0 +1,110 @@
+package com.linkecosystem.linkviewer.ui.library
+
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import com.linkecosystem.linkviewer.R
+import com.linkecosystem.linkviewer.data.model.LibraryView
+import com.linkecosystem.linkviewer.data.model.PdfDocument
+import com.linkecosystem.linkviewer.databinding.ItemPdfGridBinding
+import com.linkecosystem.linkviewer.databinding.ItemPdfListBinding
+import com.linkecosystem.linkviewer.utils.Formatters
+import com.linkecosystem.linkviewer.utils.ThumbnailUtils
+
+/**
+ * Adapter for the Library's main list. Switches between LIST and GRID item
+ * layouts based on the current view mode.
+ */
+class PdfDocumentAdapter(
+    private val onItemClick: (PdfDocument) -> Unit
+) : ListAdapter<PdfDocument, RecyclerView.ViewHolder>(DIFF) {
+
+    private var viewMode: LibraryView = LibraryView.GRID
+    private var showThumbnails: Boolean = true
+
+    fun setViewMode(mode: LibraryView) {
+        if (viewMode != mode) {
+            viewMode = mode
+            notifyDataSetChanged()
+        }
+    }
+
+    fun setShowThumbnails(enabled: Boolean) {
+        if (showThumbnails != enabled) {
+            showThumbnails = enabled
+            notifyDataSetChanged()
+        }
+    }
+
+    override fun getItemViewType(position: Int): Int =
+        if (viewMode == LibraryView.GRID) TYPE_GRID else TYPE_LIST
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
+        if (viewType == TYPE_GRID) {
+            val binding = ItemPdfGridBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+            GridViewHolder(binding)
+        } else {
+            val binding = ItemPdfListBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+            ListViewHolder(binding)
+        }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        val doc = getItem(position)
+        when (holder) {
+            is GridViewHolder -> holder.bind(doc)
+            is ListViewHolder -> holder.bind(doc)
+        }
+    }
+
+    private fun bindThumbnail(
+        imageView: android.widget.ImageView,
+        doc: PdfDocument,
+        targetWidth: Int
+    ) {
+        if (showThumbnails && doc.thumbnailPath != null) {
+            ThumbnailUtils.load(doc.thumbnailPath, targetWidth)?.let { bitmap ->
+                imageView.setImageBitmap(bitmap)
+                return
+            }
+        }
+        imageView.setImageResource(R.drawable.ic_document)
+    }
+
+    inner class ListViewHolder(private val binding: ItemPdfListBinding) :
+        RecyclerView.ViewHolder(binding.root) {
+        fun bind(doc: PdfDocument) {
+            bindThumbnail(binding.itemThumbnail, doc, binding.itemThumbnail.width.takeIf { it > 0 } ?: 92)
+            binding.itemFilename.text = doc.filename
+            binding.itemSize.text = Formatters.fileSize(doc.fileSize)
+            binding.itemLastOpened.text = Formatters.relativeTimestamp(doc.lastOpened)
+            binding.itemPagesBadge.text = if (doc.pageCount > 0) "${doc.pageCount} pg" else "—"
+            binding.root.setOnClickListener { onItemClick(doc) }
+        }
+    }
+
+    inner class GridViewHolder(private val binding: ItemPdfGridBinding) :
+        RecyclerView.ViewHolder(binding.root) {
+        fun bind(doc: PdfDocument) {
+            bindThumbnail(binding.itemThumbnail, doc, binding.itemThumbnail.width.takeIf { it > 0 } ?: 120)
+            binding.itemFilename.text = doc.filename
+            binding.itemSize.text = Formatters.fileSize(doc.fileSize)
+            binding.itemPagesBadge.text = if (doc.pageCount > 0) "${doc.pageCount} pg" else "—"
+            binding.root.setOnClickListener { onItemClick(doc) }
+        }
+    }
+
+    companion object {
+        private const val TYPE_LIST = 0
+        private const val TYPE_GRID = 1
+
+        val DIFF = object : DiffUtil.ItemCallback<PdfDocument>() {
+            override fun areItemsTheSame(oldItem: PdfDocument, newItem: PdfDocument) =
+                oldItem.id == newItem.id
+
+            override fun areContentsTheSame(oldItem: PdfDocument, newItem: PdfDocument) =
+                oldItem == newItem
+        }
+    }
+}

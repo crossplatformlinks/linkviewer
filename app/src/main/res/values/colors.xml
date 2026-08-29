@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ============ Link Ecosystem Design Tokens ============ -->
+
+    <!-- Backgrounds: pure black + near-black surface -->
+    <color name="black">#000000</color>
+    <color name="surface">#0A0A0A</color>
+    <color name="surface_elevated">#141414</color>
+    <color name="surface_high">#1E1E1E</color>
+    <color name="stroke">#262626</color>
+    <color name="scrim">#99000000</color>
+
+    <!-- Accent: Link orange -->
+    <color name="accent">#FF6600</color>
+    <color name="accent_dark">#CC5200</color>
+    <color name="accent_soft">#33FF6600</color>
+
+    <!-- Text -->
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#B3B3B3</color>
+    <color name="text_muted">#737373</color>
+    <color name="text_on_accent">#000000</color>
+
+    <!-- Semantic -->
+    <color name="success">#2ECC71</color>
+    <color name="warning">#F1C40F</color>
+    <color name="error">#E74C3C</color>
+
+    <!-- Sepia / night reader palettes -->
+    <color name="reader_bg">#101010</color>
+    <color name="reader_sepia_bg">#EFE4C8</color>
+    <color name="reader_night_bg">#000000</color>
+    <color name="reader_sepia_ink">#3B2F1E</color>
+
+    <!-- Launcher icon background -->
+    <color name="ic_launcher_background">#0A0A0A</color>
+
+    <!-- AdMob banner background (must stay in the black family) -->
+    <color name="ad_banner_bg">#000000</color>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spacing -->
+    <dimen name="spacing_xxs">4dp</dimen>
+    <dimen name="spacing_xs">8dp</dimen>
+    <dimen name="spacing_sm">12dp</dimen>
+    <dimen name="spacing_md">16dp</dimen>
+    <dimen name="spacing_lg">24dp</dimen>
+    <dimen name="spacing_xl">32dp</dimen>
+
+    <!-- Font sizes -->
+    <dimen name="text_xs">11sp</dimen>
+    <dimen name="text_sm">12sp</dimen>
+    <dimen name="text_md">14sp</dimen>
+    <dimen name="text_lg">16sp</dimen>
+    <dimen name="text_xl">20sp</dimen>
+    <dimen name="text_xxl">26sp</dimen>
+    <dimen name="text_display">34sp</dimen>
+
+    <!-- Component sizing -->
+    <dimen name="banner_height">50dp</dimen>
+    <dimen name="toolbar_height">56dp</dimen>
+    <dimen name="reader_bottom_bar_height">44dp</dimen>
+    <dimen name="thumbnail_width">92dp</dimen>
+    <dimen name="thumbnail_height">128dp</dimen>
+    <dimen name="corner_radius">8dp</dimen>
+    <dimen name="corner_radius_sm">4dp</dimen>
+    <dimen name="page_slider_height">28dp</dimen>
+</resources>

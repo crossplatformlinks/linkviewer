@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="116dp"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="@dimen/spacing_xs"
+    android:background="@drawable/bg_ripple_surface"
+    android:orientation="vertical"
+    android:padding="@dimen/spacing_xxs">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="150dp"
+        android:background="@color/surface_high">
+
+        <ImageView
+            android:id="@+id/item_thumbnail"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/cd_thumbnail"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_document" />
+
+        <TextView
+            android:id="@+id/item_pages_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="@dimen/spacing_xxs"
+            android:background="@drawable/bg_accent"
+            android:fontFamily="@font/jetbrains_mono"
+            android:paddingStart="5dp"
+            android:paddingTop="1dp"
+            android:paddingEnd="5dp"
+            android:paddingBottom="1dp"
+            android:textColor="@color/text_on_accent"
+            android:textSize="10sp"
+            tools:text="12 pg" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/item_filename"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/spacing_xxs"
+        android:ellipsize="middle"
+        android:fontFamily="@font/inter"
+        android:maxLines="1"
+        android:textColor="@color/text_primary"
+        android:textSize="@dimen/text_sm"
+        tools:text="report.pdf" />
+</LinearLayout>

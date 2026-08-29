@@ -1,0 +1,193 @@
+package com.linkecosystem.linkviewer.data.repo
+
+import android.content.Context
+import android.net.Uri
+import com.linkecosystem.linkviewer.data.AppDatabase
+import com.linkecosystem.linkviewer.data.dao.BookmarkDao
+import com.linkecosystem.linkviewer.data.dao.FileSettingsDao
+import com.linkecosystem.linkviewer.data.dao.PdfDocumentDao
+import com.linkecosystem.linkviewer.data.model.Bookmark
+import com.linkecosystem.linkviewer.data.model.BookmarkWithDocument
+import com.linkecosystem.linkviewer.data.model.FileSettings
+import com.linkecosystem.linkviewer.data.model.PdfDocument
+import com.linkecosystem.linkviewer.utils.PdfScanner
+import com.linkecosystem.linkviewer.utils.ThumbnailUtils
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Single repository over the Room database, MediaStore scanning and the
+ * thumbnail cache. The ViewModels talk to nothing else.
+ */
+class LibraryRepository(context: Context) {
+
+    private val db = AppDatabase.getInstance(context)
+    private val appContext = context.applicationContext
+
+    val context: Context get() = appContext
+
+    private val documentDao: PdfDocumentDao = db.pdfDocumentDao()
+    private val fileSettingsDao: FileSettingsDao = db.fileSettingsDao()
+    private val bookmarkDao: BookmarkDao = db.bookmarkDao()
+
+    // ------------------------------------------------------------------ documents
+
+    fun observeAllDocuments(): Flow<List<PdfDocument>> = documentDao.observeAll()
+
+    fun observeRecent(): Flow<List<PdfDocument>> = documentDao.observeRecent()
+
+    suspend fun getDocument(id: Long): PdfDocument? = documentDao.getById(id)
+
+    suspend fun getDocumentByUri(uri: String): PdfDocument? = documentDao.getByUri(uri)
+
+    /**
+     * Full re-scan of MediaStore. Upserts every discovered PDF (preserving
+     * metadata already tracked for existing URIs) and lazily renders
+     * thumbnails. Runs on the caller's dispatcher (IO).
+     */
+    suspend fun refreshLibrary() {
+        val scanned = try {
+            PdfScanner.scanPdfs(appContext.contentResolver)
+        } catch (t: Throwable) {
+            // Most likely a missing storage permission (SecurityException).
+            // Swallow it so the app opens; the scan retries after grant.
+            com.linkecosystem.linkviewer.utils.AppLogger.e("Library scan failed (storage permission missing?)", t)
+            return
+        }
+
+        for (pdf in scanned) {
+            val existing = documentDao.getByUri(pdf.uri.toString())
+            if (existing != null) {
+                documentDao.setFileSize(existing.id, pdf.fileSize)
+                documentDao.setDateModified(existing.id, pdf.dateModified)
+                if (existing.thumbnailPath == null) {
+                    generateThumbnail(appContext, pdf.uri, existing.id, existing.filename)
+                }
+            } else {
+                val now = System.currentTimeMillis()
+                val id = documentDao.upsert(
+                    PdfDocument(
+                        uri = pdf.uri.toString(),
+                        filename = pdf.filename,
+                        fileSize = pdf.fileSize,
+                        pageCount = 0,
+                        dateAdded = pdf.dateAdded.takeIf { it > 0 } ?: now,
+                        dateModified = pdf.dateModified.takeIf { it > 0 } ?: now,
+                        lastOpened = 0L
+                    )
+                )
+                generateThumbnail(appContext, pdf.uri, id, pdf.filename)
+                // Create the default per-file settings row up front.
+                fileSettingsDao.upsert(FileSettings(documentId = id))
+            }
+        }
+
+        // Drop indexes for PDFs that no longer exist on the device.
+        pruneMissing(scanned.map { it.uri.toString() }.toSet())
+    }
+
+    /** Removes library rows whose file is no longer present in MediaStore. */
+    private suspend fun pruneMissing(validUris: Set<String>) {
+        if (validUris.isEmpty()) return
+        documentDao.getAllUris()
+            .filterNot { it in validUris }
+            .forEach { uri -> documentDao.deleteByUri(uri) }
+    }
+
+    private suspend fun generateThumbnail(context: Context, uri: Uri, id: Long, filename: String) {
+        try {
+            val path = ThumbnailUtils.generate(context, uri, id)
+            if (path != null) documentDao.setThumbnailPath(id, path)
+        } catch (t: Throwable) {
+            com.linkecosystem.linkviewer.utils.AppLogger.e("Thumbnail failed for $filename", t)
+        }
+    }
+
+    // ------------------------------------------------------------------ lifecycle
+
+    suspend fun markOpened(documentId: Long) {
+        documentDao.setLastOpened(documentId, System.currentTimeMillis())
+    }
+
+    suspend fun setPageCount(documentId: Long, pageCount: Int) {
+        documentDao.setPageCount(documentId, pageCount)
+    }
+
+    /**
+     * Indexes a file opened from outside (Open With / Share intent) and
+     * returns its id, creating the file and settings rows if necessary.
+     */
+    suspend fun importExternalPdf(uri: Uri, filename: String?, size: Long?): Long {
+        val existing = documentDao.getByUri(uri.toString())
+        if (existing != null) return existing.id
+
+        val now = System.currentTimeMillis()
+        val id = documentDao.upsert(
+            PdfDocument(
+                uri = uri.toString(),
+                filename = filename ?: uri.lastPathSegment ?: "Imported PDF",
+                fileSize = size ?: 0L,
+                pageCount = 0,
+                dateAdded = now,
+                dateModified = now
+            )
+        )
+        generateThumbnail(appContext, uri, id, filename ?: "Imported PDF")
+        fileSettingsDao.upsert(FileSettings(documentId = id))
+        return id
+    }
+
+    // ------------------------------------------------------------------ per-file settings
+
+    suspend fun getFileSettings(documentId: Long): FileSettings? =
+        fileSettingsDao.get(documentId)
+
+    fun observeFileSettings(documentId: Long): Flow<FileSettings?> =
+        fileSettingsDao.observe(documentId)
+
+    suspend fun ensureFileSettings(documentId: Long): FileSettings {
+        val existing = fileSettingsDao.get(documentId)
+        if (existing != null) return existing
+        val fresh = FileSettings(documentId = documentId)
+        fileSettingsDao.upsert(fresh)
+        return fresh
+    }
+
+    suspend fun saveFileSettings(settings: FileSettings) =
+        fileSettingsDao.upsert(settings)
+
+    suspend fun resetFileSettingsOverrides(documentId: Long) =
+        fileSettingsDao.resetOverrides(documentId)
+
+    // ------------------------------------------------------------------ bookmarks
+
+    fun observeBookmarksForDocument(documentId: Long): Flow<List<Bookmark>> =
+        bookmarkDao.observeForDocument(documentId)
+
+    fun observeAllBookmarks(): Flow<List<BookmarkWithDocument>> =
+        bookmarkDao.observeAllWithDocuments()
+
+    suspend fun isBookmarked(documentId: Long, pageNumber: Int): Boolean =
+        bookmarkDao.getByPage(documentId, pageNumber) != null
+
+    suspend fun addBookmark(documentId: Long, pageNumber: Int, label: String?): Boolean {
+        val exists = bookmarkDao.getByPage(documentId, pageNumber) != null
+        if (exists) return false
+        bookmarkDao.insert(Bookmark(documentId = documentId, pageNumber = pageNumber, label = label))
+        return true
+    }
+
+    suspend fun removeBookmark(id: Long) = bookmarkDao.delete(id)
+
+    suspend fun removeBookmarkByPage(documentId: Long, pageNumber: Int) =
+        bookmarkDao.deleteByPage(documentId, pageNumber)
+
+    // ------------------------------------------------------------------ reset / data management
+
+    suspend fun clearRecentFiles() = documentDao.clearLastOpened()
+
+    suspend fun resetAppData() {
+        bookmarkDao.deleteAll()
+        fileSettingsDao.deleteAll()
+        documentDao.deleteAll()
+    }
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/action_night_mode"
+        android:icon="@drawable/ic_night"
+        android:title="@string/reader_night_mode" />
+    <item
+        android:id="@+id/action_page_overview"
+        android:icon="@drawable/ic_grid_view"
+        android:title="@string/reader_page_overview" />
+    <item
+        android:id="@+id/action_jump_to_page"
+        android:icon="@drawable/ic_link"
+        android:title="@string/reader_jump_to_page" />
+    <item
+        android:id="@+id/action_bookmarks"
+        android:icon="@drawable/ic_bookmark"
+        android:title="@string/reader_bookmarks" />
+    <item
+        android:id="@+id/action_file_settings"
+        android:icon="@drawable/ic_settings"
+        android:title="@string/reader_file_settings" />
+    <item
+        android:id="@+id/action_share"
+        android:icon="@drawable/ic_share"
+        android:title="@string/reader_share" />
+    <item
+        android:id="@+id/action_open_with"
+        android:icon="@drawable/ic_folder_open"
+        android:title="@string/reader_open_with" />
+</menu>

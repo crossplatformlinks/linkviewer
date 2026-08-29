@@ -1,0 +1,5 @@
+# Copy this file to local.properties and set sdk.dir to your Android SDK path.
+# Optional: override the AdMob App ID per build (see AndroidManifest.xml).
+# local.properties is gitignored, so real AdMob IDs are never committed.
+sdk.dir=/path/to/your/android-sdk
+#ADMOB_APP_ID=ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY

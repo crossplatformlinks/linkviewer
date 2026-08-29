@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_ripple_surface"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="@dimen/spacing_sm">
+
+    <TextView
+        android:id="@+id/result_page"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/jetbrains_mono"
+        android:textColor="@color/accent"
+        android:textSize="@dimen/text_md"
+        tools:text="p.12" />
+
+    <TextView
+        android:id="@+id/result_snippet"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/spacing_sm"
+        android:layout_weight="1"
+        android:fontFamily="@font/inter"
+        android:lineSpacingExtra="1dp"
+        android:textColor="@color/text_secondary"
+        android:textSize="@dimen/text_sm"
+        tools:text="…quarterly figures show strong growth…" />
+</LinearLayout>

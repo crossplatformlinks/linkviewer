@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        Network permissions required by the AdMob SDK.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!--
+        Legacy storage permission: required to scan MediaStore for PDFs on
+        API 24-32. On API 33+ PDFs are not covered by the granular
+        READ_MEDIA_* permissions, so broad access is optional (see below).
+    -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!--
+        Optional broad "All files access" on API 33+ so the MediaStore scan can
+        find PDFs owned by other apps (email attachments, downloads, etc.).
+        We do NOT request it at launch; it is offered as an opt-in toggle in
+        Global Settings. If your app does not need it, remove this permission.
+    -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+
+    <application
+        android:name=".LinkViewerApp"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.LinkViewer">
+
+        <!--
+            ================================================================
+            ADMOB APP ID - SWAP-IN POINT 1
+            ================================================================
+            Replace the value below (currently Google's official TEST App ID)
+            with your real AdMob App ID from
+            https://apps.admob.com/  (App settings - App ID).
+            You can also override it per-build via a gradle property:
+            in local.properties add:  ADMOB_APP_ID=ca-app-pub-XXXX~YYYY
+            (local.properties is gitignored so real IDs are never committed).
+            ================================================================
+        -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${ADMOB_APP_ID}" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- "Open with" handling: opening a PDF from a file manager,
+                 browser, email attachment, etc. routes straight to the Reader. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+
+            <!-- Share a PDF into Link Viewer (WhatsApp, Files, email share sheet). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity>
+
+        <!-- Full-screen PDF reader; launched from the Library / share sheet. -->
+        <activity
+            android:name=".ui.reader.ReaderActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.LinkViewer"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>
