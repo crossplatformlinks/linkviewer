@@ -106,9 +106,19 @@ class LibraryFragment : Fragment() {
             } else false
         }
 
-        binding.openPickerButton.setOnClickListener {
-            openDocumentLauncher.launch(arrayOf("application/pdf"))
+        val openExplorer = View.OnClickListener {
+            try {
+                val intent = android.content.Intent(
+                    requireContext(),
+                    Class.forName("com.linkecosystem.linkviewer.ui.explorer.FileExplorerActivity")
+                )
+                startActivity(intent)
+            } catch (e: Exception) {
+                com.linkecosystem.linkviewer.utils.AppLogger.e("FileExplorerActivity not found yet")
+            }
         }
+        binding.openPickerButton.setOnClickListener(openExplorer)
+        binding.fabBrowse.setOnClickListener(openExplorer)
     }
 
     private fun observeState() {
@@ -122,6 +132,9 @@ class LibraryFragment : Fragment() {
                         binding.recentRecycler.isVisible = state.recent.isNotEmpty()
                         val empty = state.documents.isEmpty()
                         binding.emptyState.isVisible = empty
+                        
+                        binding.allFilesHeader.text = getString(R.string.library_all_files_count, state.documents.size)
+                        binding.allFilesHeader.isVisible = !empty
                     }
                 }
                 launch {

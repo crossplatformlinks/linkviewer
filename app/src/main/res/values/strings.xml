@@ -184,4 +184,10 @@
     <string name="cd_share">Share</string>
     <string name="cd_theme">Toggle night mode</string>
     <string name="cd_view_toggle">Toggle library view</string>
+
+    <!-- File Explorer -->
+    <string name="explorer_title">Choose a File</string>
+    <string name="explorer_pdf_only">PDF only</string>
+    <string name="explorer_open_selected">Open Selected File</string>
+    <string name="explorer_empty_folder">Folder is empty</string>
 </resources>

@@ -7,6 +7,7 @@
     -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!--
         Legacy storage permission: required to scan MediaStore for PDFs on
@@ -97,5 +98,12 @@
             android:label="@string/app_name"
             android:theme="@style/Theme.LinkViewer"
             android:windowSoftInputMode="adjustResize" />
+            
+        <!-- File Explorer -->
+        <activity
+            android:name=".ui.explorer.FileExplorerActivity"
+            android:exported="false"
+            android:label="@string/explorer_title"
+            android:theme="@style/Theme.LinkViewer" />
     </application>
 </manifest>

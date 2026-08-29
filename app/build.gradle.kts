@@ -1,7 +1,34 @@
+import java.util.Properties
+import java.io.FileInputStream
+import java.io.FileOutputStream
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.ksp)
+}
+
+val versionPropsFile = file("version.properties")
+val versionProps = Properties()
+if (versionPropsFile.exists()) {
+    versionProps.load(FileInputStream(versionPropsFile))
+}
+var vCode = (versionProps["VERSION_CODE"] as? String)?.toInt() ?: 1
+var vName = (versionProps["VERSION_NAME"] as? String) ?: "1.0.0"
+
+// Increment version code automatically on build execution
+gradle.taskGraph.whenReady {
+    if (allTasks.any { it.name.startsWith("assemble") || it.name.startsWith("bundle") }) {
+        vCode += 1
+        val parts = vName.split(".")
+        if (parts.size == 3) {
+            val patch = parts[2].toIntOrNull() ?: 0
+            vName = "${parts[0]}.${parts[1]}.${patch + 1}"
+        }
+        versionProps["VERSION_CODE"] = vCode.toString()
+        versionProps["VERSION_NAME"] = vName
+        versionProps.store(FileOutputStream(versionPropsFile), null)
+    }
 }
 
 android {
@@ -12,8 +39,8 @@ android {
         applicationId = "com.linkecosystem.linkviewer"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = vCode
+        versionName = vName
 
         vectorDrawables { useSupportLibrary = true }
 
