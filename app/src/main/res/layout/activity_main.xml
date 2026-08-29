@@ -42,6 +42,28 @@
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent" />
+
+        <!-- In-app floating browser button — pure in-app, disappears when app backgrounds -->
+        <FrameLayout
+            android:id="@+id/fab_browser"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:background="@drawable/bg_fab_browser"
+            android:elevation="12dp"
+            android:visibility="visible"
+            app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:layout_marginEnd="20dp"
+            android:layout_marginBottom="20dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:text="🌐"
+                android:textSize="22sp" />
+        </FrameLayout>
+
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <com.google.android.material.navigation.NavigationView

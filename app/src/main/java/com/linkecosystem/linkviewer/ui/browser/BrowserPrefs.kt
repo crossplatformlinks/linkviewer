@@ -1,6 +1,7 @@
 package com.linkecosystem.linkviewer.ui.browser
 
 import android.content.Context
+import android.net.Uri
 
 class BrowserPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("browser_prefs", Context.MODE_PRIVATE)
@@ -37,19 +38,39 @@ class BrowserPrefs(context: Context) {
         get() = prefs.getInt(KEY_YT_ADS_BLOCKED, 0)
         set(v) = prefs.edit().putInt(KEY_YT_ADS_BLOCKED, v).apply()
 
+    var searchEngine: String
+        get() = prefs.getString(KEY_SEARCH_ENGINE, "Google") ?: "Google"
+        set(v) = prefs.edit().putString(KEY_SEARCH_ENGINE, v).apply()
+
+    /** Build a fully-encoded search URL for the currently selected engine. */
+    fun buildSearchUrl(query: String): String {
+        val template = SEARCH_ENGINES[searchEngine] ?: SEARCH_ENGINES["Google"]!!
+        return template.replace("%s", Uri.encode(query))
+    }
+
     companion object {
-        private const val KEY_BLOCK_ADS = "block_ads"
-        private const val KEY_BLOCK_YT_ADS = "block_yt_ads"
-        private const val KEY_BLOCK_TRACKERS = "block_trackers"
-        private const val KEY_SHOW_FAB = "show_fab"
-        private const val KEY_FAB_CORNER = "fab_corner"
-        private const val KEY_ASK_DOWNLOAD = "ask_download"
-        private const val KEY_ADS_BLOCKED = "ads_blocked_count"
-        private const val KEY_YT_ADS_BLOCKED = "yt_ads_blocked_count"
+        private const val KEY_BLOCK_ADS      = "block_ads"
+        private const val KEY_BLOCK_YT_ADS   = "block_yt_ads"
+        private const val KEY_BLOCK_TRACKERS  = "block_trackers"
+        private const val KEY_SHOW_FAB        = "show_fab"
+        private const val KEY_FAB_CORNER      = "fab_corner"
+        private const val KEY_ASK_DOWNLOAD    = "ask_download"
+        private const val KEY_ADS_BLOCKED     = "ads_blocked_count"
+        private const val KEY_YT_ADS_BLOCKED  = "yt_ads_blocked_count"
+        private const val KEY_SEARCH_ENGINE   = "search_engine"
 
         const val CORNER_TOP_LEFT     = "top_left"
         const val CORNER_TOP_RIGHT    = "top_right"
         const val CORNER_BOTTOM_LEFT  = "bottom_left"
         const val CORNER_BOTTOM_RIGHT = "bottom_right"
+
+        val SEARCH_ENGINES: LinkedHashMap<String, String> = linkedMapOf(
+            "Google"      to "https://www.google.com/search?q=%s",
+            "Bing"        to "https://www.bing.com/search?q=%s",
+            "DuckDuckGo"  to "https://duckduckgo.com/?q=%s",
+            "Brave Search" to "https://search.brave.com/search?q=%s",
+            "Startpage"   to "https://www.startpage.com/search?query=%s",
+            "Yahoo"       to "https://search.yahoo.com/search?p=%s"
+        )
     }
 }

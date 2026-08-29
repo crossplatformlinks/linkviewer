@@ -1,9 +1,8 @@
 package com.linkecosystem.linkviewer.ui.browser
 
-import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.webkit.WebStorage
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.card.MaterialCardView
 import com.linkecosystem.linkviewer.R
@@ -24,11 +23,12 @@ class BrowserSettingsActivity : AppCompatActivity() {
     }
 
     private fun bindPrefs() {
-        binding.toggleBlockAds.isChecked        = prefs.blockAds
-        binding.toggleBlockYtAds.isChecked      = prefs.blockYtAds
-        binding.toggleBlockTrackers.isChecked   = prefs.blockTrackers
-        binding.toggleShowFab.isChecked         = prefs.showFab
-        binding.toggleAskDownload.isChecked     = prefs.askDownloadLocation
+        binding.toggleBlockAds.isChecked      = prefs.blockAds
+        binding.toggleBlockYtAds.isChecked    = prefs.blockYtAds
+        binding.toggleBlockTrackers.isChecked = prefs.blockTrackers
+        binding.toggleShowFab.isChecked       = prefs.showFab
+        binding.toggleAskDownload.isChecked   = prefs.askDownloadLocation
+        binding.searchEngineVal.text          = "${prefs.searchEngine} ▾"
         highlightCorner(prefs.fabCorner)
     }
 
@@ -49,22 +49,34 @@ class BrowserSettingsActivity : AppCompatActivity() {
         }
         binding.toggleShowFab.setOnCheckedChangeListener { _, checked ->
             prefs.showFab = checked
-            val svc = Intent(this, BrowserOverlayService::class.java)
-            if (checked) {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(svc)
-                else startService(svc)
-            } else {
-                stopService(svc)
-            }
+            // The FAB is now a plain in-app view; notify MainActivity if it's alive
+            (this@BrowserSettingsActivity.parent as? com.linkecosystem.linkviewer.MainActivity)
+                ?.updateFabVisibility(checked)
         }
         binding.toggleAskDownload.setOnCheckedChangeListener { _, checked ->
             prefs.askDownloadLocation = checked
         }
 
+        // Search engine picker
+        binding.searchEngineVal.setOnClickListener {
+            val engines = BrowserPrefs.SEARCH_ENGINES.keys.toTypedArray()
+            val current = engines.indexOf(prefs.searchEngine).coerceAtLeast(0)
+            AlertDialog.Builder(this)
+                .setTitle("Search Engine")
+                .setSingleChoiceItems(engines, current) { dialog, which ->
+                    val selected = engines[which]
+                    prefs.searchEngine = selected
+                    binding.searchEngineVal.text = "$selected ▾"
+                    dialog.dismiss()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+
         listOf(
-            R.id.corner_top_left to BrowserPrefs.CORNER_TOP_LEFT,
-            R.id.corner_top_right to BrowserPrefs.CORNER_TOP_RIGHT,
-            R.id.corner_bottom_left to BrowserPrefs.CORNER_BOTTOM_LEFT,
+            R.id.corner_top_left     to BrowserPrefs.CORNER_TOP_LEFT,
+            R.id.corner_top_right    to BrowserPrefs.CORNER_TOP_RIGHT,
+            R.id.corner_bottom_left  to BrowserPrefs.CORNER_BOTTOM_LEFT,
             R.id.corner_bottom_right to BrowserPrefs.CORNER_BOTTOM_RIGHT
         ).forEach { (viewId, cornerVal) ->
             binding.root.findViewById<MaterialCardView>(viewId).setOnClickListener {
@@ -85,15 +97,15 @@ class BrowserSettingsActivity : AppCompatActivity() {
     }
 
     private fun highlightCorner(corner: String) {
-        val accent = getColor(R.color.accent)
+        val accent     = getColor(R.color.accent)
         val accentSoft = getColor(R.color.accent_soft)
-        val surface = getColor(R.color.surface_elevated)
-        val stroke = getColor(R.color.stroke)
+        val surface    = getColor(R.color.surface_elevated)
+        val stroke     = getColor(R.color.stroke)
 
         listOf(
-            R.id.corner_top_left to BrowserPrefs.CORNER_TOP_LEFT,
-            R.id.corner_top_right to BrowserPrefs.CORNER_TOP_RIGHT,
-            R.id.corner_bottom_left to BrowserPrefs.CORNER_BOTTOM_LEFT,
+            R.id.corner_top_left     to BrowserPrefs.CORNER_TOP_LEFT,
+            R.id.corner_top_right    to BrowserPrefs.CORNER_TOP_RIGHT,
+            R.id.corner_bottom_left  to BrowserPrefs.CORNER_BOTTOM_LEFT,
             R.id.corner_bottom_right to BrowserPrefs.CORNER_BOTTOM_RIGHT
         ).forEach { (viewId, cornerVal) ->
             val card = binding.root.findViewById<MaterialCardView>(viewId)

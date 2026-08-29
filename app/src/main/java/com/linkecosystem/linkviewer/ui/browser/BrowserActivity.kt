@@ -209,16 +209,14 @@ class BrowserActivity : AppCompatActivity() {
 
         binding.urlInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_SEARCH) {
-                var query = binding.urlInput.text.toString().trim()
-                if (query.isNotEmpty()) {
-                    if (!query.startsWith("http://") && !query.startsWith("https://")) {
-                        query = if (query.contains(".") && !query.contains(" ")) {
-                            "https://$query"
-                        } else {
-                            "https://www.google.com/search?q=$query"
-                        }
+                val raw = binding.urlInput.text.toString().trim()
+                if (raw.isNotEmpty()) {
+                    val url = when {
+                        raw.startsWith("http://") || raw.startsWith("https://") -> raw
+                        raw.contains(".") && !raw.contains(" ") -> "https://$raw"
+                        else -> prefs.buildSearchUrl(raw)
                     }
-                    navigateTo(query)
+                    navigateTo(url)
                     val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
                     imm.hideSoftInputFromWindow(binding.urlInput.windowToken, 0)
                 }
