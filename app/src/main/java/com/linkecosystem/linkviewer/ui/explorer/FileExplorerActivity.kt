@@ -115,10 +115,6 @@ class FileExplorerActivity : AppCompatActivity() {
 
         binding.sortButton.setOnClickListener { showSortDialog() }
 
-        binding.pdfOnlyChip.setOnClickListener {
-            viewModel.togglePdfOnly()
-        }
-
         binding.btnOpenSelected.setOnClickListener {
             viewModel.uiState.value.selectedFile?.let { selected ->
                 ReaderActivity.launch(this, selected.toString())
@@ -142,7 +138,6 @@ class FileExplorerActivity : AppCompatActivity() {
                         binding.btnOpenSelected.alpha = if (state.selectedFile != null) 1.0f else 0.5f
                         
                         binding.emptyState.isVisible = state.items.isEmpty()
-                        binding.pdfOnlyChip.isChecked = state.pdfOnly
                     }
                 }
             }

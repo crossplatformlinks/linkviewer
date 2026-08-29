@@ -12,7 +12,7 @@ import android.net.Uri
 
 class FileExplorerAdapter(
     private val onFolderClick: (ExplorerItem.Folder) -> Unit,
-    private val onFileClick: (ExplorerItem.PdfFile) -> Unit
+    private val onFileClick: (ExplorerItem.RegularFile) -> Unit
 ) : ListAdapter<ExplorerItem, RecyclerView.ViewHolder>(DIFF) {
 
     // Simple hack to get selection state to adapter without holding it in adapter
@@ -21,7 +21,7 @@ class FileExplorerAdapter(
     override fun getItemViewType(position: Int): Int {
         return when (getItem(position)) {
             is ExplorerItem.Folder -> TYPE_FOLDER
-            is ExplorerItem.PdfFile -> TYPE_FILE
+            is ExplorerItem.RegularFile -> TYPE_FILE
         }
     }
 
@@ -42,7 +42,7 @@ class FileExplorerAdapter(
         val item = getItem(position)
         when (holder) {
             is FolderViewHolder -> holder.bind(item as ExplorerItem.Folder)
-            is FileViewHolder -> holder.bind(item as ExplorerItem.PdfFile)
+            is FileViewHolder -> holder.bind(item as ExplorerItem.RegularFile)
         }
     }
 
@@ -55,7 +55,7 @@ class FileExplorerAdapter(
     }
 
     inner class FileViewHolder(private val binding: ItemExplorerFileBinding) : RecyclerView.ViewHolder(binding.root) {
-        fun bind(file: ExplorerItem.PdfFile) {
+        fun bind(file: ExplorerItem.RegularFile) {
             binding.fileName.text = file.file.name
             
             val sizeStr = Formatters.fileSize(file.size)

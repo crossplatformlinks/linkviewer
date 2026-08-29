@@ -22,14 +22,13 @@ sealed class ExplorerItem {
     abstract val file: File
     
     data class Folder(override val file: File, val itemCount: Int) : ExplorerItem()
-    data class PdfFile(override val file: File, val size: Long, val lastModified: Long) : ExplorerItem()
+    data class RegularFile(override val file: File, val size: Long, val lastModified: Long) : ExplorerItem()
 }
 
 data class ExplorerUiState(
     val currentPath: File = Environment.getExternalStorageDirectory(),
     val items: List<ExplorerItem> = emptyList(),
     val selectedFile: Uri? = null,
-    val pdfOnly: Boolean = true,
     val currentPathName: String = "Storage"
 )
 
@@ -68,7 +67,7 @@ class FileExplorerViewModel(
         return true
     }
 
-    fun toggleSelection(file: ExplorerItem.PdfFile) {
+    fun toggleSelection(file: ExplorerItem.RegularFile) {
         val uri = Uri.fromFile(file.file)
         if (_uiState.value.selectedFile == uri) {
             _uiState.value = _uiState.value.copy(selectedFile = null)
@@ -81,12 +80,6 @@ class FileExplorerViewModel(
         _uiState.value = _uiState.value.copy(items = currentItems.toList())
     }
 
-    fun togglePdfOnly() {
-        val currentState = _uiState.value
-        _uiState.value = currentState.copy(pdfOnly = !currentState.pdfOnly)
-        loadDirectory(currentState.currentPath)
-    }
-
     fun setSortKey(key: SortKey) {
         _sortKey.value = key
         loadDirectory(_uiState.value.currentPath)
@@ -96,22 +89,14 @@ class FileExplorerViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val files = dir.listFiles() ?: emptyArray()
-                val isPdfOnly = _uiState.value.pdfOnly
                 
                 val items = files.filter { it.canRead() && !it.isHidden }.mapNotNull { file ->
                     if (file.isDirectory) {
                         // Count visible items inside
                         val count = file.list()?.count { !it.startsWith(".") } ?: 0
                         ExplorerItem.Folder(file, count)
-                    } else if (file.extension.lowercase() == "pdf") {
-                        ExplorerItem.PdfFile(file, file.length(), file.lastModified())
-                    } else if (!isPdfOnly) {
-                        // For simplicity, we just filter out non-PDFs if pdfOnly is false too,
-                        // or we could add a generic file type. Spec says "hide non-PDF files/folders"
-                        // Since we don't have a generic item, let's just ignore them or treat as unknown.
-                        null
                     } else {
-                        null
+                        ExplorerItem.RegularFile(file, file.length(), file.lastModified())
                     }
                 }
                 
@@ -120,7 +105,7 @@ class FileExplorerViewModel(
                     when (_sortKey.value) {
                         SortKey.NAME -> item.file.name.lowercase()
                         SortKey.DATE_MODIFIED -> -item.file.lastModified()
-                        SortKey.SIZE -> if (item is ExplorerItem.PdfFile) -item.size else 0L
+                        SortKey.SIZE -> if (item is ExplorerItem.RegularFile) -item.size else 0L
                         else -> item.file.name.lowercase()
                     }
                 }))

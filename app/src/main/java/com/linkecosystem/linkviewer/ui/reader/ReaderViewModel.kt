@@ -124,6 +124,7 @@ class ReaderViewModel(
     // ------------------------------------------------------------------ settings
 
     fun updateFileSettings(transform: (FileSettings) -> FileSettings) {
+        if (latestSettings.documentId == 0L) return
         val updated = transform(latestSettings)
         latestSettings = updated
         viewModelScope.launch { repository.saveFileSettings(updated) }
