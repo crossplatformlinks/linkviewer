@@ -41,9 +41,27 @@ class FileExplorerActivity : AppCompatActivity() {
         super.onResume()
         // Reload directory in case permissions were just granted
         viewModel.refreshCurrentDirectory()
+        
+        // If storage is now granted, we can ask for notifications
+        if (permissionRequested) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                if (android.os.Environment.isExternalStorageManager()) {
+                    checkNotificationPermission()
+                }
+            } else {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    checkNotificationPermission()
+                }
+            }
+        }
     }
 
+    private var permissionRequested = false
+
     private fun checkPermissions() {
+        if (permissionRequested) return
+        permissionRequested = true
+
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             if (!android.os.Environment.isExternalStorageManager()) {
                 try {
@@ -54,16 +72,26 @@ class FileExplorerActivity : AppCompatActivity() {
                     val intent = Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
                     startActivity(intent)
                 }
+                return // Wait for result before asking notifications
             }
         } else {
             // For older Android versions
             if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE), 100)
+                return
             }
         }
         
+        checkNotificationPermission()
+    }
+
+    private var notificationPermissionRequested = false
+
+    private fun checkNotificationPermission() {
+        if (notificationPermissionRequested) return
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                notificationPermissionRequested = true
                 requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
             }
         }

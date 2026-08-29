@@ -24,6 +24,16 @@ class LinkViewerApp : Application() {
     override fun onCreate() {
         super.onCreate()
 
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val channel = android.app.NotificationChannel(
+                "default",
+                "Default",
+                android.app.NotificationManager.IMPORTANCE_DEFAULT
+            )
+            val manager = getSystemService(android.app.NotificationManager::class.java)
+            manager?.createNotificationChannel(channel)
+        }
+
         // Crash + startup logging goes to logcat AND filesDir/logs/linkviewer.log.
         AppLogger.init(this)
 
