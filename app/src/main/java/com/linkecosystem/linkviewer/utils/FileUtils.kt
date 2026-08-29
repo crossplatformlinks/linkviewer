@@ -3,8 +3,8 @@ package com.linkecosystem.linkviewer.utils
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import androidx.documentfile.provider.DocumentFile
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 
 /**
@@ -32,17 +32,31 @@ object FileUtils {
     }
 
     /**
-     * Copies a content URI into the cache directory as a stable, readable file.
-     * Returns the file, or null if the source could not be opened.
+     * Copies a URI into the cache directory as a stable, readable file.
+     * Handles both content:// and file:// URIs safely.
+     * For file:// URIs, reads directly via FileInputStream to avoid
+     * FileUriExposedException on Android 7+.
+     * Returns the cached File, or null if the source could not be opened.
      */
     fun copyToCache(context: Context, uri: Uri, key: String): File? {
+        // If the URI points to a real file we can already read directly — no need to copy.
+        if (uri.scheme == "file") {
+            val src = File(uri.path ?: return null)
+            if (src.exists() && src.canRead()) return src
+        }
+
         val dir = File(context.cacheDir, "pdfs")
         if (!dir.exists()) dir.mkdirs()
         val out = File(dir, "$key.pdf")
         if (out.exists() && out.length() > 0) return out
 
         return try {
-            context.contentResolver.openInputStream(uri)?.use { input ->
+            val inputStream = if (uri.scheme == "file") {
+                FileInputStream(File(uri.path!!))
+            } else {
+                context.contentResolver.openInputStream(uri) ?: return null
+            }
+            inputStream.use { input ->
                 FileOutputStream(out).use { output ->
                     input.copyTo(output)
                 }

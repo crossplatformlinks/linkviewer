@@ -98,33 +98,39 @@ class ReaderViewModel(
     }
 
     private suspend fun load() {
-        val (doc, initialPage) = when (request) {
-            is LoadRequest.ById -> repository.getDocument(request.id) to request.initialPage
-            is LoadRequest.ByUri -> {
-                val uri = Uri.parse(request.uri)
-                val id = repository.importExternalPdf(
-                    uri,
-                    FileUtils.queryDisplayName(repository.context, uri),
-                    FileUtils.querySize(repository.context, uri)
-                )
-                repository.getDocument(id) to request.initialPage
+        try {
+            val (doc, initialPage) = when (request) {
+                is LoadRequest.ById -> repository.getDocument(request.id) to request.initialPage
+                is LoadRequest.ByUri -> {
+                    val uri = Uri.parse(request.uri)
+                    val id = repository.importExternalPdf(
+                        uri,
+                        FileUtils.queryDisplayName(repository.context, uri),
+                        FileUtils.querySize(repository.context, uri)
+                    )
+                    repository.getDocument(id) to request.initialPage
+                }
             }
+            if (doc == null) return
+
+            repository.markOpened(doc.id)
+            repository.ensureFileSettings(doc.id)
+
+            val cache = FileUtils.copyToCache(repository.context, Uri.parse(doc.uri), doc.id.toString())
+            _document.value = doc           // set document first so the guard in updateFileSettings works
+            _fileCache.value = cache        // then emit the file (may be null if file unreadable)
+            if (cache != null) textIndex = PdfTextIndex(cache)
+        } catch (t: Throwable) {
+            com.linkecosystem.linkviewer.utils.AppLogger.e("ReaderViewModel.load() failed", t)
         }
-        if (doc == null) return
-
-        repository.markOpened(doc.id)
-        repository.ensureFileSettings(doc.id)
-
-        val cache = FileUtils.copyToCache(repository.context, Uri.parse(doc.uri), doc.id.toString())
-        _fileCache.value = cache
-        if (cache != null) textIndex = PdfTextIndex(cache)
-        _document.value = doc
     }
 
     // ------------------------------------------------------------------ settings
 
     fun updateFileSettings(transform: (FileSettings) -> FileSettings) {
-        if (latestSettings.documentId == 0L) return
+        // Guard: if the document hasn't loaded yet (id is 0) or no document is set,
+        // don't attempt a database write — it will violate the foreign key constraint.
+        if (_document.value == null || latestSettings.documentId <= 0L) return
         val updated = transform(latestSettings)
         latestSettings = updated
         viewModelScope.launch { repository.saveFileSettings(updated) }

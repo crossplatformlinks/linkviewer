@@ -59,6 +59,7 @@ class ReaderActivity : AppCompatActivity() {
     private var toolbarVisible = true
     private val firstRenderDone = AtomicBoolean(false)
     private var viewerReady = false
+    private var pdfInitialized = false
     private var revealListenerAttached = false
     private var activeSearchDialog: androidx.appcompat.app.AlertDialog? = null
     private var activeSearchBinding: DialogSearchBinding? = null
@@ -221,6 +222,7 @@ class ReaderActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.CREATED) {
                 launch {
                     viewModel.effectiveSettings.collect { settings ->
+                        if (isDestroyed || isFinishing) return@collect
                         applyColorMode(settings.colorMode)
                         val singlePage = settings.readingMode == ReadingMode.SINGLE_PAGE
                         binding.btnPrevPage.isVisible = singlePage
@@ -240,7 +242,9 @@ class ReaderActivity : AppCompatActivity() {
                 }
                 launch {
                     viewModel.fileCache.collect { file ->
-                        if (file != null) {
+                        if (isDestroyed || isFinishing) return@collect
+                        if (file != null && !pdfInitialized) {
+                            pdfInitialized = true
                             binding.pdfView.initWithFile(file)
                         }
                     }
