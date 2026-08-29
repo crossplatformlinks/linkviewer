@@ -32,6 +32,7 @@ class MainActivity : AppCompatActivity() {
         Ads.attach(binding.adBannerContainer.adBanner)
 
         handleExternalPdfIntent(intent)
+        checkOverlayPermission()
         AppLogger.i("MainActivity.onCreate: done")
     }
 
@@ -39,6 +40,36 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleExternalPdfIntent(intent)
+    }
+
+    private fun checkOverlayPermission() {
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            val intent = Intent(
+                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivityForResult(intent, 1001)
+        } else {
+            startOverlayService()
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 1001) {
+            if (android.provider.Settings.canDrawOverlays(this)) {
+                startOverlayService()
+            }
+        }
+    }
+
+    private fun startOverlayService() {
+        val intent = Intent(this, com.linkecosystem.linkviewer.ui.browser.BrowserOverlayService::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
     }
 
     private fun setupNavigation() {
