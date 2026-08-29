@@ -41,9 +41,11 @@ enum class LibraryView(val value: Int) {
     LIST(1);
 
     companion object {
+        // Default to LIST: spec says "default to a clean organized list layout, not a card grid"
         fun from(value: Int?): LibraryView = when (value) {
+            0 -> GRID
             1 -> LIST
-            else -> GRID
+            else -> LIST
         }
     }
 }

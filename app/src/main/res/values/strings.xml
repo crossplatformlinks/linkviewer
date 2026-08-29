@@ -50,8 +50,10 @@
     <string name="library_empty_title">No PDFs found</string>
     <string name="library_empty_message">No PDF files were found on this device. You can open one manually with the system file picker, or pull down to scan again.</string>
     <string name="library_open_file">Open a PDF file</string>
+    <string name="library_browse_files">Browse Files</string>
     <string name="library_recent">Recent</string>
-    <string name="library_all">All PDFs</string>
+    <string name="library_all">All Files</string>
+    <string name="library_all_files_count">All Files · %1$d</string>
     <string name="library_grid_view">Grid view</string>
     <string name="library_list_view">List view</string>
     <string name="library_pages">pages</string>

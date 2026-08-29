@@ -41,7 +41,6 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/spacing_sm"
         android:layout_marginTop="@dimen/spacing_xs"
-        android:drawableStart="@drawable/ic_refresh"
         android:text="@string/sort_by"
         android:textColor="@color/text_secondary"
         android:textSize="@dimen/text_sm"
@@ -59,12 +58,12 @@
         android:layout_marginTop="@dimen/spacing_xs"
         android:layout_marginEnd="@dimen/spacing_sm"
         android:contentDescription="@string/cd_view_toggle"
-        app:icon="@drawable/ic_grid_view"
+        app:icon="@drawable/ic_list_view"
         app:iconTint="@color/accent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/search_edit" />
 
-    <!-- Recent files section (pinned at top) -->
+    <!-- Recent files section header (shown only when there are recent files) -->
     <TextView
         android:id="@+id/recent_header"
         style="@style/TextAppearance.LinkViewer.Section"
@@ -79,6 +78,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/sort_button" />
 
+    <!-- Recent files horizontal strip -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recent_recycler"
         android:layout_width="0dp"
@@ -92,6 +92,23 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/recent_header" />
 
+    <!--
+        "All Files · N" section label — dynamically set in LibraryFragment.
+        Shown above the main list/grid, constrained below the recent strip.
+    -->
+    <TextView
+        android:id="@+id/all_files_header"
+        style="@style/TextAppearance.LinkViewer.Section"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/spacing_md"
+        android:layout_marginTop="@dimen/spacing_md"
+        android:layout_marginEnd="@dimen/spacing_md"
+        android:text="@string/library_all"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/recent_recycler" />
+
     <!-- All PDFs list / grid with pull-to-refresh -->
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipe_refresh"
@@ -100,7 +117,7 @@
         app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/recent_recycler">
+        app:layout_constraintTop_toBottomOf="@id/all_files_header">
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -111,8 +128,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingBottom="@dimen/spacing_md" />
+                android:paddingTop="@dimen/spacing_xs"
+                android:paddingBottom="80dp" />
 
+            <!-- Empty state (no PDFs found) -->
             <LinearLayout
                 android:id="@+id/empty_state"
                 android:layout_width="wrap_content"
@@ -149,17 +168,36 @@
                     android:textColor="@color/text_secondary"
                     android:textSize="@dimen/text_md" />
 
+                <!-- Empty-state "Browse Files" action — triggers the in-app file explorer -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/open_picker_button"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/spacing_md"
                     android:backgroundTint="@color/accent"
-                    android:text="@string/library_open_file"
+                    android:text="@string/library_browse_files"
                     android:textColor="@color/text_on_accent" />
             </LinearLayout>
         </FrameLayout>
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+    <!--
+        FAB: bottom-right, above the ad banner.
+        Opens the in-app file explorer to browse and pick any PDF directly.
+        Constrained above the banner strip so it's never hidden behind it.
+    -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fab_browse"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="@dimen/spacing_md"
+        android:layout_marginBottom="@dimen/spacing_md"
+        android:backgroundTint="@color/accent"
+        android:contentDescription="@string/library_browse_files"
+        android:src="@drawable/ic_folder_open"
+        app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:tint="@color/text_on_accent" />
 
     <!-- Fixed AdMob banner, pinned to the bottom. -->
     <include

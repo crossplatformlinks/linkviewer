@@ -21,37 +21,29 @@
     </group>
 
     <!--
-        Reserved space for future Link Viewer features. Items are disabled and
-        greyed ("Coming soon") so the drawer can be extended later without
-        redesigning the menu.
+        Tools section: spec says these must be normal, fully-clickable nav items
+        — not dimmed or labelled "coming soon" in the drawer itself.
+        If a tool isn't implemented yet, the *destination* screen may say so.
     -->
     <group
-        android:id="@+id/comingSoonGroup"
-        android:checkableBehavior="none">
+        android:id="@+id/toolsGroup"
+        android:checkableBehavior="single">
         <item
             android:id="@+id/nav_cloud_import"
-            android:enabled="false"
             android:icon="@drawable/ic_cloud"
-            android:title="@string/nav_cloud_import"
-            android:titleCondensed="@string/nav_coming_soon_suffix" />
+            android:title="@string/nav_cloud_import" />
         <item
             android:id="@+id/nav_merge_pdfs"
-            android:enabled="false"
             android:icon="@drawable/ic_call_merge"
-            android:title="@string/nav_merge_pdfs"
-            android:titleCondensed="@string/nav_coming_soon_suffix" />
+            android:title="@string/nav_merge_pdfs" />
         <item
             android:id="@+id/nav_annotations"
-            android:enabled="false"
             android:icon="@drawable/ic_edit"
-            android:title="@string/nav_annotations"
-            android:titleCondensed="@string/nav_coming_soon_suffix" />
+            android:title="@string/nav_annotations" />
         <item
             android:id="@+id/nav_export_print"
-            android:enabled="false"
             android:icon="@drawable/ic_print"
-            android:title="@string/nav_export_print"
-            android:titleCondensed="@string/nav_coming_soon_suffix" />
+            android:title="@string/nav_export_print" />
     </group>
 
     <item

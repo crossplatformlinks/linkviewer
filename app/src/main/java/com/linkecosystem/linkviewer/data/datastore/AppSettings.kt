@@ -27,7 +27,8 @@ class AppSettings(private val context: Context) {
         val scrollMode: ReadingMode = ReadingMode.CONTINUOUS,
         val keepScreenOn: Boolean = false,
         val toolbarDelaySeconds: Int = 5,
-        val libraryView: LibraryView = LibraryView.GRID,
+        // Default to LIST per the spec: "default to a clean organized list layout, not a card grid"
+        val libraryView: LibraryView = LibraryView.LIST,
         val showThumbnails: Boolean = true,
         val fullFileAccessRequested: Boolean = false
     )

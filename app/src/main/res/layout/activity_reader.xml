@@ -20,11 +20,19 @@
         app:layout_constraintTop_toTopOf="parent" />
 
     <!-- Auto-hiding top toolbar (overlays the canvas). -->
+    <!--
+        THEMING NOTE: The top toolbar MUST use an opaque, app-themed surface
+        color — never a translucent overlay (like scrim) — so that the PDF
+        page's own background color cannot bleed through into the chrome.
+        This fixes the "green tint" bug from the previous build where the
+        reader toolbar picked up the PDF page background color.
+    -->
     <LinearLayout
         android:id="@+id/reader_toolbar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:background="@color/scrim"
+        android:background="@color/surface"
+        android:elevation="4dp"
         android:orientation="horizontal"
         android:paddingStart="@dimen/spacing_xs"
         android:paddingEnd="@dimen/spacing_xs"
@@ -82,16 +90,22 @@
             app:tint="@color/text_primary" />
     </LinearLayout>
 
-    <!-- Auto-hiding bottom mini-bar: page indicator (mono) + page slider/scrubber. -->
+    <!--
+        Bottom bar: opaque app-themed surface, never translucent.
+        A 1dp accent-tinted top border visually separates the bar from the
+        reading canvas without letting any page color bleed through.
+    -->
     <LinearLayout
         android:id="@+id/reader_bottom_bar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:background="@color/scrim"
+        android:background="@color/surface"
+        android:elevation="4dp"
         android:orientation="vertical"
         android:paddingStart="@dimen/spacing_md"
         android:paddingEnd="@dimen/spacing_md"
         android:paddingBottom="@dimen/spacing_xxs"
+        android:paddingTop="2dp"
         app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">

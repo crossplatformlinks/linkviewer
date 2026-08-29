@@ -1,86 +1,116 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+    Library "All Files" list row — spec:
+      · Small thumbnail (~38×50) on left with orange page-count badge
+      · Filename (single line, ellipsized) as primary
+      · JetBrains Mono secondary line: "17.6 MB · 353 pg · 2d ago"
+      · Chevron on the right
+      · Lightly bordered card with generous tap target
+-->
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_ripple_surface"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:padding="@dimen/spacing_sm">
-
-    <FrameLayout
-        android:layout_width="@dimen/thumbnail_width"
-        android:layout_height="@dimen/thumbnail_height"
-        android:background="@color/surface_high">
-
-        <ImageView
-            android:id="@+id/item_thumbnail"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@string/cd_thumbnail"
-            android:scaleType="fitXY"
-            android:src="@drawable/ic_document" />
-
-        <TextView
-            android:id="@+id/item_pages_badge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|end"
-            android:layout_margin="@dimen/spacing_xxs"
-            android:background="@drawable/bg_accent"
-            android:fontFamily="@font/jetbrains_mono"
-            android:paddingStart="6dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="6dp"
-            android:paddingBottom="2dp"
-            android:textColor="@color/text_on_accent"
-            android:textSize="@dimen/text_xs"
-            tools:text="12 pg" />
-    </FrameLayout>
+    android:layout_marginStart="@dimen/spacing_md"
+    android:layout_marginEnd="@dimen/spacing_md"
+    android:layout_marginBottom="@dimen/spacing_xs"
+    android:foreground="?attr/selectableItemBackground"
+    android:minHeight="64dp"
+    app:cardBackgroundColor="@color/surface_elevated"
+    app:cardCornerRadius="@dimen/corner_radius_sm"
+    app:cardElevation="0dp"
+    app:strokeColor="@color/stroke"
+    app:strokeWidth="1dp">
 
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/spacing_sm"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/spacing_sm"
+        android:paddingTop="@dimen/spacing_sm"
+        android:paddingEnd="@dimen/spacing_sm"
+        android:paddingBottom="@dimen/spacing_sm">
 
-        <TextView
-            android:id="@+id/item_filename"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="middle"
-            android:fontFamily="@font/inter"
-            android:maxLines="2"
-            android:textColor="@color/text_primary"
-            android:textSize="@dimen/text_md"
-            tools:text="quarterly-report-2026.pdf" />
+        <!-- Thumbnail (~38×50dp) with page-count badge in top-right corner -->
+        <FrameLayout
+            android:layout_width="38dp"
+            android:layout_height="50dp"
+            android:background="@color/surface_high">
 
-        <TextView
-            android:id="@+id/item_size"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/spacing_xxs"
-            android:fontFamily="@font/jetbrains_mono"
-            android:textColor="@color/text_muted"
-            android:textSize="@dimen/text_xs"
-            tools:text="1.2 MB" />
+            <ImageView
+                android:id="@+id/item_thumbnail"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/cd_thumbnail"
+                android:scaleType="centerCrop"
+                android:src="@drawable/ic_document" />
 
-        <TextView
-            android:id="@+id/item_last_opened"
-            android:layout_width="wrap_content"
+            <TextView
+                android:id="@+id/item_pages_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:layout_margin="@dimen/spacing_xxs"
+                android:background="@drawable/bg_accent"
+                android:fontFamily="@font/jetbrains_mono"
+                android:paddingStart="4dp"
+                android:paddingTop="1dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="1dp"
+                android:textColor="@color/text_on_accent"
+                android:textSize="9sp"
+                tools:text="12" />
+        </FrameLayout>
+
+        <!-- Primary (filename) + secondary (combined metadata) column -->
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/spacing_xxs"
-            android:fontFamily="@font/jetbrains_mono"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_xs"
-            tools:text="opened · Mon" />
+            android:layout_marginStart="@dimen/spacing_sm"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Filename — single line, ellipsized in the middle -->
+            <TextView
+                android:id="@+id/item_filename"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="middle"
+                android:fontFamily="@font/inter"
+                android:maxLines="1"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_md"
+                tools:text="quarterly-report-2026.pdf" />
+
+            <!--
+                Secondary line in JetBrains Mono — set in adapter as:
+                "17.6 MB · 353 pg · 2d ago"
+            -->
+            <TextView
+                android:id="@+id/item_metadata"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_xxs"
+                android:ellipsize="end"
+                android:fontFamily="@font/jetbrains_mono"
+                android:maxLines="1"
+                android:textColor="@color/text_muted"
+                android:textSize="@dimen/text_xs"
+                tools:text="17.6 MB · 353 pg · 2d ago" />
+        </LinearLayout>
+
+        <!-- Trailing chevron -->
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="@dimen/spacing_xs"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_chevron_right"
+            app:tint="@color/text_muted" />
     </LinearLayout>
 
-    <ImageView
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:layout_marginStart="@dimen/spacing_xs"
-        android:contentDescription="@string/cd_menu"
-        android:src="@drawable/ic_more_vert" />
-</LinearLayout>
+</com.google.android.material.card.MaterialCardView>
+

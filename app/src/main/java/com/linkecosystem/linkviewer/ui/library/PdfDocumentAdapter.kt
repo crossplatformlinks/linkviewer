@@ -21,7 +21,8 @@ class PdfDocumentAdapter(
     private val onItemClick: (PdfDocument) -> Unit
 ) : ListAdapter<PdfDocument, RecyclerView.ViewHolder>(DIFF) {
 
-    private var viewMode: LibraryView = LibraryView.GRID
+    // Default matches AppSettings.Settings.libraryView = LIST (spec: "default to a clean organized list layout")
+    private var viewMode: LibraryView = LibraryView.LIST
     private var showThumbnails: Boolean = true
 
     fun setViewMode(mode: LibraryView) {
@@ -75,11 +76,17 @@ class PdfDocumentAdapter(
     inner class ListViewHolder(private val binding: ItemPdfListBinding) :
         RecyclerView.ViewHolder(binding.root) {
         fun bind(doc: PdfDocument) {
-            bindThumbnail(binding.itemThumbnail, doc, binding.itemThumbnail.width.takeIf { it > 0 } ?: 92)
+            // Small thumbnail (~38×50dp target width in the new layout)
+            bindThumbnail(binding.itemThumbnail, doc, 38)
             binding.itemFilename.text = doc.filename
-            binding.itemSize.text = Formatters.fileSize(doc.fileSize)
-            binding.itemLastOpened.text = Formatters.relativeTimestamp(doc.lastOpened)
-            binding.itemPagesBadge.text = if (doc.pageCount > 0) "${doc.pageCount} pg" else "—"
+            binding.itemPagesBadge.text = if (doc.pageCount > 0) "${doc.pageCount}" else "—"
+
+            // Combined secondary line: "17.6 MB · 353 pg · 2d ago"
+            val size = Formatters.fileSize(doc.fileSize)
+            val pages = if (doc.pageCount > 0) "${doc.pageCount} pg" else "— pg"
+            val opened = if (doc.lastOpened > 0) Formatters.relativeTimestamp(doc.lastOpened) else "never"
+            binding.itemMetadata.text = "$size · $pages · $opened"
+
             binding.root.setOnClickListener { onItemClick(doc) }
         }
     }
