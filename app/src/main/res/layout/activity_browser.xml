@@ -104,6 +104,16 @@
                     android:textSize="12sp"
                     android:singleLine="true"
                     android:imeOptions="actionGo" />
+
+                <ImageButton
+                    android:id="@+id/btn_bookmark"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@null"
+                    android:src="@drawable/ic_bookmark"
+                    android:visibility="gone"
+                    app:tint="@color/text_dim" />
             </LinearLayout>
         </LinearLayout>
 
@@ -279,6 +289,18 @@
                 android:id="@+id/webview"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:visibility="gone" />
+
+            <!-- Page load progress bar -->
+            <ProgressBar
+                android:id="@+id/page_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_gravity="top"
+                android:max="100"
+                android:progress="0"
+                android:progressTint="@color/accent"
                 android:visibility="gone" />
                 
         </FrameLayout>

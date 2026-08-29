@@ -134,6 +134,18 @@
             android:label="Browser Settings"
             android:theme="@style/Theme.LinkViewer" />
 
+        <activity
+            android:name=".ui.browser.BrowserHistoryActivity"
+            android:exported="false"
+            android:label="Browsing History"
+            android:theme="@style/Theme.LinkViewer" />
+
+        <activity
+            android:name=".ui.browser.BrowserBookmarksActivity"
+            android:exported="false"
+            android:label="Bookmarks"
+            android:theme="@style/Theme.LinkViewer" />
+
         <service
             android:name=".ui.browser.BrowserOverlayService"
             android:exported="false"

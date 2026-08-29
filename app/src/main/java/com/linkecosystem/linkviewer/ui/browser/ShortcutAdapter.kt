@@ -28,7 +28,7 @@ class ShortcutAdapter(
             if (item.isAdd) {
                 binding.root.setOnClickListener { onAddClick() }
                 binding.shortcutIcon.strokeColor = binding.root.context.getColor(com.linkecosystem.linkviewer.R.color.accent)
-                binding.shortcutIcon.strokeWidth = 2f
+                binding.shortcutIcon.strokeWidth = 2
             } else {
                 binding.root.setOnClickListener { onShortcutClick(item) }
             }
