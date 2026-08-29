@@ -514,6 +514,11 @@ class ReaderActivity : AppCompatActivity() {
     override fun onDestroy() {
         hideJob?.cancel()
         activeSearchDialog?.dismiss()
+        try {
+            binding.pdfView.closePdfRender()
+        } catch (e: Exception) {
+            com.linkecosystem.linkviewer.utils.AppLogger.e("Error closing pdf render", e)
+        }
         super.onDestroy()
     }
 

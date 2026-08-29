@@ -62,16 +62,43 @@ class FileExplorerAdapter(
             val dateStr = Formatters.relativeTimestamp(file.lastModified)
             binding.fileMetadata.text = "$sizeStr · Modified $dateStr"
             
+            val isPdf = file.file.name.lowercase().endsWith(".pdf")
+            if (isPdf) {
+                binding.root.alpha = 1.0f
+                binding.root.isClickable = true
+                binding.radioButton.isEnabled = true
+                
+                // Color PDF icon
+                val iconView = binding.root.findViewById<android.widget.ImageView>(com.linkecosystem.linkviewer.R.id.file_icon)
+                iconView?.setColorFilter(androidx.core.content.ContextCompat.getColor(binding.root.context, com.linkecosystem.linkviewer.R.color.accent))
+            } else {
+                binding.root.alpha = 0.5f
+                binding.root.isClickable = false
+                binding.radioButton.isEnabled = false
+                
+                // Keep default gray icon
+                val iconView = binding.root.findViewById<android.widget.ImageView>(com.linkecosystem.linkviewer.R.id.file_icon)
+                iconView?.clearColorFilter()
+            }
+            
             val isSelected = (selectedUri == Uri.fromFile(file.file))
             binding.radioButton.isChecked = isSelected
             
-            binding.root.setOnClickListener { 
-                selectedUri = Uri.fromFile(file.file)
-                onFileClick(file)
+            binding.root.setOnClickListener {
+                if (isPdf) {
+                    val previouslySelected = selectedUri
+                    selectedUri = Uri.fromFile(file.file)
+                    onFileClick(file)
+                    notifyDataSetChanged() // Force rebind for visual selection update
+                }
             }
             binding.radioButton.setOnClickListener {
-                selectedUri = Uri.fromFile(file.file)
-                onFileClick(file)
+                if (isPdf) {
+                    val previouslySelected = selectedUri
+                    selectedUri = Uri.fromFile(file.file)
+                    onFileClick(file)
+                    notifyDataSetChanged() // Force rebind for visual selection update
+                }
             }
         }
     }

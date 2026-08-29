@@ -113,6 +113,30 @@ class FileExplorerActivity : AppCompatActivity() {
             }
         }
 
+        binding.btnSearch.setOnClickListener {
+            binding.searchContainer.isVisible = !binding.searchContainer.isVisible
+            if (binding.searchContainer.isVisible) {
+                binding.searchEdit.requestFocus()
+            } else {
+                binding.searchEdit.setText("")
+                binding.searchEdit.clearFocus()
+            }
+        }
+
+        binding.searchEdit.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                viewModel.setSearchQuery(s?.toString().orEmpty())
+            }
+        })
+        binding.searchEdit.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
+                binding.searchEdit.clearFocus()
+                true
+            } else false
+        }
+
         binding.sortButton.setOnClickListener { showSortDialog() }
 
         binding.btnOpenSelected.setOnClickListener {

@@ -38,12 +38,6 @@ class LibraryFragment : Fragment() {
     private lateinit var documentAdapter: PdfDocumentAdapter
     private lateinit var recentAdapter: RecentFilesAdapter
 
-    private val openDocumentLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
-                ReaderActivity.launch(requireContext(), uri.toString())
-            }
-        }
 
     override fun onCreateView(
         inflater: LayoutInflater,

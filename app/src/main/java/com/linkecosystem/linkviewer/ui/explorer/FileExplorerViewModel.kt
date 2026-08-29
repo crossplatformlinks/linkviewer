@@ -42,6 +42,9 @@ class FileExplorerViewModel(
     private val _sortKey = MutableStateFlow(SortKey.NAME)
     val sortKey: StateFlow<SortKey> = _sortKey.asStateFlow()
 
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+    
     init {
         loadDirectory(Environment.getExternalStorageDirectory())
     }
@@ -74,10 +77,6 @@ class FileExplorerViewModel(
         } else {
             _uiState.value = _uiState.value.copy(selectedFile = uri)
         }
-        
-        // Re-submit the list so the adapter re-binds the selection state
-        val currentItems = _uiState.value.items
-        _uiState.value = _uiState.value.copy(items = currentItems.toList())
     }
 
     fun setSortKey(key: SortKey) {
@@ -85,14 +84,21 @@ class FileExplorerViewModel(
         loadDirectory(_uiState.value.currentPath)
     }
 
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
+        loadDirectory(_uiState.value.currentPath)
+    }
+
     private fun loadDirectory(dir: File) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val files = dir.listFiles() ?: emptyArray()
+                val query = _searchQuery.value
                 
-                val items = files.filter { it.canRead() && !it.isHidden }.mapNotNull { file ->
+                val items = files.filter { it.canRead() && !it.isHidden }.filter {
+                    query.isBlank() || it.name.contains(query, ignoreCase = true)
+                }.mapNotNull { file ->
                     if (file.isDirectory) {
-                        // Count visible items inside
                         val count = file.list()?.count { !it.startsWith(".") } ?: 0
                         ExplorerItem.Folder(file, count)
                     } else {
@@ -100,7 +106,6 @@ class FileExplorerViewModel(
                     }
                 }
                 
-                // Sort items: folders first, then sorted by key
                 val sorted = items.sortedWith(compareBy({ it !is ExplorerItem.Folder }, { item ->
                     when (_sortKey.value) {
                         SortKey.NAME -> item.file.name.lowercase()
@@ -115,11 +120,10 @@ class FileExplorerViewModel(
                 _uiState.value = _uiState.value.copy(
                     currentPath = dir,
                     items = sorted,
-                    selectedFile = null, // Clear selection on navigate
+                    selectedFile = if (dir != _uiState.value.currentPath) null else _uiState.value.selectedFile,
                     currentPathName = breadcrumb
                 )
             } catch (e: Exception) {
-                // Ignore or handle
             }
         }
     }
