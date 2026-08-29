@@ -53,8 +53,8 @@
             android:visibility="visible"
             app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
             app:layout_constraintEnd_toEndOf="parent"
-            android:layout_marginEnd="20dp"
-            android:layout_marginBottom="20dp">
+            android:layout_marginEnd="@dimen/spacing_md"
+            android:layout_marginBottom="84dp">
 
             <TextView
                 android:layout_width="wrap_content"

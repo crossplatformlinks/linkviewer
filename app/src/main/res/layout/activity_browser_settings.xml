@@ -1,384 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@color/black">
-
-    <!-- Toolbar -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:paddingStart="18dp"
-        android:paddingEnd="18dp"
-        android:paddingTop="16dp"
-        android:paddingBottom="12dp">
-        <ImageButton
-            android:id="@+id/btn_back"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:background="@drawable/bg_surface_2"
-            android:src="@drawable/ic_arrow_back"
-            app:tint="@color/text_dim" />
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="14dp"
-            android:fontFamily="@font/syncopate_bold"
-            android:text="BROWSER SETTINGS"
-            android:textAllCaps="true"
-            android:textColor="@color/text_primary"
-            android:textSize="14sp"
-            android:letterSpacing="0.06" />
-    </LinearLayout>
-
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingBottom="24dp">
-
-            <!-- Search Section -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:layout_marginTop="16dp"
-                android:layout_marginBottom="10dp"
-                android:fontFamily="@font/jetbrains_mono"
-                android:text="SEARCH"
-                android:textAllCaps="true"
-                android:textColor="@color/accent"
-                android:textSize="10sp"
-                android:letterSpacing="0.1" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:paddingTop="12dp"
-                android:paddingBottom="12dp"
-                android:gravity="center_vertical">
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Search Engine" android:textColor="@color/text_primary" android:textSize="13sp" />
-                </LinearLayout>
-                <TextView
-                    android:id="@+id/search_engine_val"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/jetbrains_mono"
-                    android:text="Google ▾"
-                    android:textColor="@color/accent"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="18dp" android:layout_marginEnd="18dp" android:background="@color/stroke" android:alpha="0.5" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:paddingTop="12dp"
-                android:paddingBottom="12dp"
-                android:gravity="center_vertical">
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Homepage" android:textColor="@color/text_primary" android:textSize="13sp" />
-                </LinearLayout>
-                <TextView
-                    android:id="@+id/homepage_val"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/jetbrains_mono"
-                    android:text="Link Home ▾"
-                    android:textColor="@color/accent"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <!-- Ad Blocking Section -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:layout_marginTop="20dp"
-                android:layout_marginBottom="10dp"
-                android:fontFamily="@font/jetbrains_mono"
-                android:text="AD &amp; PRIVACY BLOCKING"
-                android:textAllCaps="true"
-                android:textColor="@color/accent"
-                android:textSize="10sp"
-                android:letterSpacing="0.1" />
-
-            <!-- Toggle Row: Block Ads -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:paddingTop="12dp"
-                android:paddingBottom="12dp"
-                android:gravity="center_vertical">
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Block Ads on Websites" android:textColor="@color/text_primary" android:textSize="13sp" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Removes banner, pop-up &amp; video ads" android:textColor="@color/text_faint" android:textSize="10sp" />
-                </LinearLayout>
-                <Switch
-                    android:id="@+id/switch_block_ads"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:thumb="@null"
-                    android:track="@null" />
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/toggle_block_ads"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true" />
-            </LinearLayout>
-
-            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="18dp" android:layout_marginEnd="18dp" android:background="@color/stroke" android:alpha="0.5" />
-
-            <!-- Toggle Row: Block YouTube Ads -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:paddingTop="12dp"
-                android:paddingBottom="12dp"
-                android:gravity="center_vertical">
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Block YouTube Ads" android:textColor="@color/text_primary" android:textSize="13sp" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Skips pre-roll &amp; mid-roll ads" android:textColor="@color/text_faint" android:textSize="10sp" />
-                </LinearLayout>
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/toggle_block_yt_ads"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true" />
-            </LinearLayout>
-
-            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="18dp" android:layout_marginEnd="18dp" android:background="@color/stroke" android:alpha="0.5" />
-
-            <!-- Toggle Row: Block Trackers -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:paddingTop="12dp"
-                android:paddingBottom="12dp"
-                android:gravity="center_vertical">
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Block Trackers" android:textColor="@color/text_primary" android:textSize="13sp" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Blocks cross-site tracking scripts" android:textColor="@color/text_faint" android:textSize="10sp" />
-                </LinearLayout>
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/toggle_block_trackers"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true" />
-            </LinearLayout>
-
-            <!-- Floating Button Section -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:layout_marginTop="20dp"
-                android:layout_marginBottom="10dp"
-                android:fontFamily="@font/jetbrains_mono"
-                android:text="FLOATING BUTTON"
-                android:textAllCaps="true"
-                android:textColor="@color/accent"
-                android:textSize="10sp"
-                android:letterSpacing="0.1" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:paddingTop="12dp"
-                android:paddingBottom="12dp"
-                android:gravity="center_vertical">
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Show on All Pages" android:textColor="@color/text_primary" android:textSize="13sp" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Including reader &amp; library" android:textColor="@color/text_faint" android:textSize="10sp" />
-                </LinearLayout>
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/toggle_show_fab"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginTop="12dp"
-                android:layout_marginBottom="8dp"
-                android:text="Default Position"
-                android:textColor="@color/text_dim"
-                android:textSize="11sp" />
-
-            <!-- Corner Picker -->
-            <GridLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:layout_marginBottom="16dp"
-                android:columnCount="2"
-                android:rowCount="2">
-
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/corner_top_left"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_columnWeight="1"
-                    android:layout_rowWeight="1"
-                    android:layout_margin="4dp"
-                    app:cardBackgroundColor="@color/surface_elevated"
-                    app:cardCornerRadius="10dp"
-                    app:strokeColor="@color/stroke"
-                    app:strokeWidth="1dp">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="5dp" android:text="TOP LEFT" android:textColor="@color/text_faint" android:textSize="8sp" android:fontFamily="@font/jetbrains_mono" />
-                </com.google.android.material.card.MaterialCardView>
-
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/corner_top_right"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_columnWeight="1"
-                    android:layout_rowWeight="1"
-                    android:layout_margin="4dp"
-                    app:cardBackgroundColor="@color/surface_elevated"
-                    app:cardCornerRadius="10dp"
-                    app:strokeColor="@color/stroke"
-                    app:strokeWidth="1dp">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="5dp" android:text="TOP RIGHT" android:textColor="@color/text_faint" android:textSize="8sp" android:fontFamily="@font/jetbrains_mono" />
-                </com.google.android.material.card.MaterialCardView>
-
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/corner_bottom_left"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_columnWeight="1"
-                    android:layout_rowWeight="1"
-                    android:layout_margin="4dp"
-                    app:cardBackgroundColor="@color/surface_elevated"
-                    app:cardCornerRadius="10dp"
-                    app:strokeColor="@color/stroke"
-                    app:strokeWidth="1dp">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="5dp" android:text="BOTTOM LEFT" android:textColor="@color/text_faint" android:textSize="8sp" android:fontFamily="@font/jetbrains_mono" />
-                </com.google.android.material.card.MaterialCardView>
-
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/corner_bottom_right"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_columnWeight="1"
-                    android:layout_rowWeight="1"
-                    android:layout_margin="4dp"
-                    app:cardBackgroundColor="@color/accent_soft"
-                    app:cardCornerRadius="10dp"
-                    app:strokeColor="@color/accent"
-                    app:strokeWidth="1dp">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="5dp" android:text="BOTTOM RIGHT" android:textColor="@color/accent" android:textSize="8sp" android:fontFamily="@font/jetbrains_mono" />
-                </com.google.android.material.card.MaterialCardView>
-            </GridLayout>
-
-            <!-- Downloads Section -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:layout_marginTop="20dp"
-                android:layout_marginBottom="10dp"
-                android:fontFamily="@font/jetbrains_mono"
-                android:text="DOWNLOADS"
-                android:textAllCaps="true"
-                android:textColor="@color/accent"
-                android:textSize="10sp"
-                android:letterSpacing="0.1" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:paddingTop="12dp"
-                android:paddingBottom="12dp"
-                android:gravity="center_vertical">
-                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Save Location" android:textColor="@color/text_primary" android:textSize="13sp" />
-                <TextView android:id="@+id/download_location_val" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="@font/jetbrains_mono" android:text="Downloads ▾" android:textColor="@color/accent" android:textSize="11sp" />
-            </LinearLayout>
-
-            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="18dp" android:layout_marginEnd="18dp" android:background="@color/stroke" android:alpha="0.5" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:paddingTop="12dp"
-                android:paddingBottom="12dp"
-                android:gravity="center_vertical">
-                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Ask Where to Save Each File" android:textColor="@color/text_primary" android:textSize="13sp" />
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/toggle_ask_download"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="false" />
-            </LinearLayout>
-
-            <!-- Data Section -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:layout_marginTop="20dp"
-                android:layout_marginBottom="10dp"
-                android:fontFamily="@font/jetbrains_mono"
-                android:text="DATA"
-                android:textAllCaps="true"
-                android:textColor="@color/accent"
-                android:textSize="10sp"
-                android:letterSpacing="0.1" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:layout_marginEnd="18dp"
-                android:paddingTop="12dp"
-                android:paddingBottom="12dp"
-                android:gravity="center_vertical">
-                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Clear History &amp; Cache" android:textColor="@color/text_primary" android:textSize="13sp" />
-                <TextView
-                    android:id="@+id/btn_clear_data"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/jetbrains_mono"
-                    android:text="Clear ▾"
-                    android:textColor="@color/accent"
-                    android:textSize="11sp" />
-            </LinearLayout>
-        </LinearLayout>
-    </ScrollView>
+<LinearLayout android:background="@color/black" android:layout_height="match_parent" android:layout_width="match_parent" android:orientation="vertical" xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+<!-- Toolbar -->
+<LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_width="match_parent" android:paddingBottom="12dp" android:paddingEnd="18dp" android:paddingStart="18dp" android:paddingTop="16dp">
+<ImageButton android:background="@drawable/bg_surface_2" android:id="@+id/btn_back" android:layout_height="34dp" android:layout_width="34dp" android:src="@drawable/ic_arrow_back" app:tint="@color/text_dim"/>
+<TextView android:fontFamily="@font/syncopate_bold" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:layout_width="wrap_content" android:letterSpacing="0.06" android:text="BROWSER SETTINGS" android:textAllCaps="true" android:textColor="@color/text_primary" android:textSize="14sp"/>
+</LinearLayout>
+<ScrollView android:layout_height="0dp" android:layout_weight="1" android:layout_width="match_parent">
+<LinearLayout android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="vertical" android:paddingBottom="24dp"><TextView android:fontFamily="@font/jetbrains_mono" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_marginTop="16dp" android:layout_width="wrap_content" android:letterSpacing="0.1" android:text="SEARCH" android:textAllCaps="true" android:textColor="@color/accent" android:textSize="10sp"/><LinearLayout android:background="@drawable/bg_elevated_lg" android:clipToOutline="true" android:elevation="8dp" android:layout_height="wrap_content" android:layout_marginBottom="16dp" android:layout_marginHorizontal="16dp" android:layout_width="match_parent" android:orientation="vertical"><LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent" android:paddingBottom="12dp" android:paddingTop="12dp">
+<LinearLayout android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:orientation="vertical">
+<TextView android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Search Engine" android:textColor="@color/text_primary" android:textSize="13sp"/>
+</LinearLayout>
+<TextView android:fontFamily="@font/jetbrains_mono" android:id="@+id/search_engine_val" android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Google ▾" android:textColor="@color/accent" android:textSize="11sp"/>
+</LinearLayout><View android:alpha="0.5" android:background="@color/stroke" android:layout_height="1dp" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent"/><LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent" android:paddingBottom="12dp" android:paddingTop="12dp">
+<LinearLayout android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:orientation="vertical">
+<TextView android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Homepage" android:textColor="@color/text_primary" android:textSize="13sp"/>
+</LinearLayout>
+<TextView android:fontFamily="@font/jetbrains_mono" android:id="@+id/homepage_val" android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Link Home ▾" android:textColor="@color/accent" android:textSize="11sp"/>
+</LinearLayout></LinearLayout><TextView android:fontFamily="@font/jetbrains_mono" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_marginTop="20dp" android:layout_width="wrap_content" android:letterSpacing="0.1" android:text="AD &amp; PRIVACY BLOCKING" android:textAllCaps="true" android:textColor="@color/accent" android:textSize="10sp"/><LinearLayout android:background="@drawable/bg_elevated_lg" android:clipToOutline="true" android:elevation="8dp" android:layout_height="wrap_content" android:layout_marginBottom="16dp" android:layout_marginHorizontal="16dp" android:layout_width="match_parent" android:orientation="vertical"><LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent" android:paddingBottom="12dp" android:paddingTop="12dp">
+<LinearLayout android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:orientation="vertical">
+<TextView android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Block Ads on Websites" android:textColor="@color/text_primary" android:textSize="13sp"/>
+<TextView android:layout_height="wrap_content" android:layout_marginTop="2dp" android:layout_width="wrap_content" android:text="Removes banner, pop-up &amp; video ads" android:textColor="@color/text_faint" android:textSize="10sp"/>
+</LinearLayout>
+<Switch android:checked="true" android:id="@+id/switch_block_ads" android:layout_height="wrap_content" android:layout_width="wrap_content" android:thumb="@null" android:track="@null"/>
+<com.google.android.material.materialswitch.MaterialSwitch android:checked="true" android:id="@+id/toggle_block_ads" android:layout_height="wrap_content" android:layout_width="wrap_content"/>
+</LinearLayout><View android:alpha="0.5" android:background="@color/stroke" android:layout_height="1dp" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent"/><LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent" android:paddingBottom="12dp" android:paddingTop="12dp">
+<LinearLayout android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:orientation="vertical">
+<TextView android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Block YouTube Ads" android:textColor="@color/text_primary" android:textSize="13sp"/>
+<TextView android:layout_height="wrap_content" android:layout_marginTop="2dp" android:layout_width="wrap_content" android:text="Skips pre-roll &amp; mid-roll ads" android:textColor="@color/text_faint" android:textSize="10sp"/>
+</LinearLayout>
+<com.google.android.material.materialswitch.MaterialSwitch android:checked="true" android:id="@+id/toggle_block_yt_ads" android:layout_height="wrap_content" android:layout_width="wrap_content"/>
+</LinearLayout><View android:alpha="0.5" android:background="@color/stroke" android:layout_height="1dp" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent"/><LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent" android:paddingBottom="12dp" android:paddingTop="12dp">
+<LinearLayout android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:orientation="vertical">
+<TextView android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Block Trackers" android:textColor="@color/text_primary" android:textSize="13sp"/>
+<TextView android:layout_height="wrap_content" android:layout_marginTop="2dp" android:layout_width="wrap_content" android:text="Blocks cross-site tracking scripts" android:textColor="@color/text_faint" android:textSize="10sp"/>
+</LinearLayout>
+<com.google.android.material.materialswitch.MaterialSwitch android:checked="true" android:id="@+id/toggle_block_trackers" android:layout_height="wrap_content" android:layout_width="wrap_content"/>
+</LinearLayout></LinearLayout><TextView android:fontFamily="@font/jetbrains_mono" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_marginTop="20dp" android:layout_width="wrap_content" android:letterSpacing="0.1" android:text="FLOATING BUTTON" android:textAllCaps="true" android:textColor="@color/accent" android:textSize="10sp"/><LinearLayout android:background="@drawable/bg_elevated_lg" android:clipToOutline="true" android:elevation="8dp" android:layout_height="wrap_content" android:layout_marginBottom="16dp" android:layout_marginHorizontal="16dp" android:layout_width="match_parent" android:orientation="vertical"><LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent" android:paddingBottom="12dp" android:paddingTop="12dp">
+<LinearLayout android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:orientation="vertical">
+<TextView android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Show on All Pages" android:textColor="@color/text_primary" android:textSize="13sp"/>
+<TextView android:layout_height="wrap_content" android:layout_marginTop="2dp" android:layout_width="wrap_content" android:text="Including reader &amp; library" android:textColor="@color/text_faint" android:textSize="10sp"/>
+</LinearLayout>
+<com.google.android.material.materialswitch.MaterialSwitch android:checked="true" android:id="@+id/toggle_show_fab" android:layout_height="wrap_content" android:layout_width="wrap_content"/>
+</LinearLayout><TextView android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:layout_marginStart="18dp" android:layout_marginTop="12dp" android:layout_width="wrap_content" android:text="Default Position" android:textColor="@color/text_dim" android:textSize="11sp"/><GridLayout android:columnCount="2" android:layout_height="wrap_content" android:layout_marginBottom="16dp" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent" android:rowCount="2">
+<FrameLayout
+    android:background="@drawable/bg_elevated_md"
+    android:elevation="4dp"
+    android:clipToOutline="true" android:id="@+id/corner_top_left" android:layout_columnWeight="1" android:layout_height="48dp" android:layout_margin="4dp" android:layout_rowWeight="1" android:layout_width="0dp"    >
+<TextView android:fontFamily="@font/jetbrains_mono" android:layout_gravity="bottom|center_horizontal" android:layout_height="wrap_content" android:layout_marginBottom="5dp" android:layout_width="wrap_content" android:text="TOP LEFT" android:textColor="@color/text_faint" android:textSize="8sp"/>
+</FrameLayout>
+<FrameLayout
+    android:background="@drawable/bg_elevated_md"
+    android:elevation="4dp"
+    android:clipToOutline="true" android:id="@+id/corner_top_right" android:layout_columnWeight="1" android:layout_height="48dp" android:layout_margin="4dp" android:layout_rowWeight="1" android:layout_width="0dp"    >
+<TextView android:fontFamily="@font/jetbrains_mono" android:layout_gravity="bottom|center_horizontal" android:layout_height="wrap_content" android:layout_marginBottom="5dp" android:layout_width="wrap_content" android:text="TOP RIGHT" android:textColor="@color/text_faint" android:textSize="8sp"/>
+</FrameLayout>
+<FrameLayout
+    android:background="@drawable/bg_elevated_md"
+    android:elevation="4dp"
+    android:clipToOutline="true" android:id="@+id/corner_bottom_left" android:layout_columnWeight="1" android:layout_height="48dp" android:layout_margin="4dp" android:layout_rowWeight="1" android:layout_width="0dp"    >
+<TextView android:fontFamily="@font/jetbrains_mono" android:layout_gravity="bottom|center_horizontal" android:layout_height="wrap_content" android:layout_marginBottom="5dp" android:layout_width="wrap_content" android:text="BOTTOM LEFT" android:textColor="@color/text_faint" android:textSize="8sp"/>
+</FrameLayout>
+<FrameLayout
+    android:background="@drawable/bg_elevated_md"
+    android:elevation="4dp"
+    android:clipToOutline="true" android:id="@+id/corner_bottom_right" android:layout_columnWeight="1" android:layout_height="48dp" android:layout_margin="4dp" android:layout_rowWeight="1" android:layout_width="0dp"    >
+<TextView android:fontFamily="@font/jetbrains_mono" android:layout_gravity="bottom|center_horizontal" android:layout_height="wrap_content" android:layout_marginBottom="5dp" android:layout_width="wrap_content" android:text="BOTTOM RIGHT" android:textColor="@color/accent" android:textSize="8sp"/>
+</FrameLayout>
+</GridLayout></LinearLayout><TextView android:fontFamily="@font/jetbrains_mono" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_marginTop="20dp" android:layout_width="wrap_content" android:letterSpacing="0.1" android:text="DOWNLOADS" android:textAllCaps="true" android:textColor="@color/accent" android:textSize="10sp"/><LinearLayout android:background="@drawable/bg_elevated_lg" android:clipToOutline="true" android:elevation="8dp" android:layout_height="wrap_content" android:layout_marginBottom="16dp" android:layout_marginHorizontal="16dp" android:layout_width="match_parent" android:orientation="vertical"><LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent" android:paddingBottom="12dp" android:paddingTop="12dp">
+<TextView android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:text="Save Location" android:textColor="@color/text_primary" android:textSize="13sp"/>
+<TextView android:fontFamily="@font/jetbrains_mono" android:id="@+id/download_location_val" android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Downloads ▾" android:textColor="@color/accent" android:textSize="11sp"/>
+</LinearLayout><View android:alpha="0.5" android:background="@color/stroke" android:layout_height="1dp" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent"/><LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent" android:paddingBottom="12dp" android:paddingTop="12dp">
+<TextView android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:text="Ask Where to Save Each File" android:textColor="@color/text_primary" android:textSize="13sp"/>
+<com.google.android.material.materialswitch.MaterialSwitch android:checked="false" android:id="@+id/toggle_ask_download" android:layout_height="wrap_content" android:layout_width="wrap_content"/>
+</LinearLayout></LinearLayout><TextView android:fontFamily="@font/jetbrains_mono" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_marginTop="20dp" android:layout_width="wrap_content" android:letterSpacing="0.1" android:text="DATA" android:textAllCaps="true" android:textColor="@color/accent" android:textSize="10sp"/><LinearLayout android:background="@drawable/bg_elevated_lg" android:clipToOutline="true" android:elevation="8dp" android:layout_height="wrap_content" android:layout_marginBottom="16dp" android:layout_marginHorizontal="16dp" android:layout_width="match_parent" android:orientation="vertical"><LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent" android:paddingBottom="12dp" android:paddingTop="12dp">
+<TextView android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:text="Clear History &amp; Cache" android:textColor="@color/text_primary" android:textSize="13sp"/>
+<TextView android:fontFamily="@font/jetbrains_mono" android:id="@+id/btn_clear_data" android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Clear ▾" android:textColor="@color/accent" android:textSize="11sp"/>
+</LinearLayout></LinearLayout></LinearLayout>
+</ScrollView>
 </LinearLayout>

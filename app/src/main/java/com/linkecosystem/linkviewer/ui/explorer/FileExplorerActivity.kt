@@ -33,6 +33,15 @@ class FileExplorerActivity : AppCompatActivity() {
 
         setupRecyclerView()
         setupInteractions()
+
+        // Browser FAB setup
+        val prefs = com.linkecosystem.linkviewer.ui.browser.BrowserPrefs(this)
+        binding.fabBrowser.visibility = if (prefs.showFab) android.view.View.VISIBLE else android.view.View.GONE
+        binding.fabBrowser.setOnClickListener {
+            val tag = com.linkecosystem.linkviewer.ui.browser.BrowserDialogFragment.TAG
+            val frag = com.linkecosystem.linkviewer.ui.browser.BrowserDialogFragment.newInstance(null)
+            frag.show(supportFragmentManager, tag)
+        }
         observeState()
         checkPermissions()
     }

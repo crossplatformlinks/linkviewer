@@ -6,15 +6,18 @@
     android:gravity="center"
     android:orientation="vertical">
 
-    <com.google.android.material.card.MaterialCardView
+    <FrameLayout
+    android:background="@drawable/bg_elevated_md"
+    android:elevation="4dp"
+    android:clipToOutline="true"
         android:id="@+id/shortcut_icon"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        app:cardBackgroundColor="@color/surface_elevated"
-        app:cardCornerRadius="14dp"
-        app:cardElevation="0dp"
-        app:strokeColor="@color/stroke"
-        app:strokeWidth="1dp">
+        
+        
+        
+        
+        >
 
         <TextView
             android:id="@+id/shortcut_emoji"
@@ -24,7 +27,7 @@
             android:text="🔎"
             android:textSize="18sp" />
 
-    </com.google.android.material.card.MaterialCardView>
+    </FrameLayout>
 
     <TextView
         android:id="@+id/shortcut_label"

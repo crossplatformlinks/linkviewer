@@ -7,6 +7,11 @@
     <color name="surface">#0A0A0A</color>
     <color name="surface_elevated">#141414</color>
     <color name="surface_high">#1E1E1E</color>
+    
+    <!-- Gradient for elevated surfaces -->
+    <color name="surface_gradient_start">#121212</color>
+    <color name="surface_gradient_end">#0D0D0D</color>
+    
     <color name="stroke">#262626</color>
     <color name="scrim">#99000000</color>
 
