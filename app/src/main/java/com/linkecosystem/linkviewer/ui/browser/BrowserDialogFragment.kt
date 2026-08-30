@@ -173,8 +173,9 @@ class BrowserDialogFragment : DialogFragment() {
     }
 
     private fun minimize() {
+        val ma = activity as? com.linkecosystem.linkviewer.MainActivity
+        ma?.onBrowserMinimized()
         dialog?.hide()
-        (activity as? MainActivity)?.onBrowserMinimized()
     }
 
     private fun closeBrowser() {

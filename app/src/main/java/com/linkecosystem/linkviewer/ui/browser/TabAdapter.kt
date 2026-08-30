@@ -58,13 +58,20 @@ class TabAdapter(
 
         // Private tab card styling
         if (tab.isPrivate) {
-            b.root.setCardBackgroundColor(
+            b.root.setBackgroundColor(
                 holder.itemView.context.getColor(R.color.surface_elevated)
             )
         }
 
-        // Highlight current tab
-        b.root.strokeWidth = if (position == currentIndex) 2 else 0
+        // Highlight current tab with a border tint
+        val strokeColor = if (position == currentIndex) {
+            holder.itemView.context.getColor(R.color.accent)
+        } else {
+            android.graphics.Color.TRANSPARENT
+        }
+        b.root.foreground = if (position == currentIndex) {
+            android.graphics.drawable.ColorDrawable(strokeColor).also { it.alpha = 50 }
+        } else null
 
         b.btnCloseTab.setOnClickListener { onTabClosed(position) }
         b.root.setOnClickListener { onTabSelected(position) }

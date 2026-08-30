@@ -190,4 +190,6 @@
     <string name="explorer_pdf_only">PDF only</string>
     <string name="explorer_open_selected">Open Selected File</string>
     <string name="explorer_empty_folder">Folder is empty</string>
+    <string name="reader_page_progress">%1$d/%2$d · %3$d%%</string>
+    <string name="cd_contents">Contents</string>
 </resources>

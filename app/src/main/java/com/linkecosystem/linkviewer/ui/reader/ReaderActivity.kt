@@ -37,6 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 
 /**
  * Continuous-scroll PDF reader with auto-hiding chrome, page slider, in-document
@@ -92,7 +93,6 @@ class ReaderActivity : AppCompatActivity() {
             override fun onPdfLoadSuccess(absolutePath: String) {
                 viewerReady = true
                 totalPages = pdf.totalPageCount
-                binding.pageSlider.max = (totalPages - 1).coerceAtLeast(0)
                 viewModel.setPageCount(totalPages)
                 attachCanvasRevealListener()
             }
@@ -122,14 +122,21 @@ class ReaderActivity : AppCompatActivity() {
         // PdfRendererView reports 1-based pages; we keep everything 0-based internally.
         currentPage = (page - 1).coerceAtLeast(0)
         totalPages = total
-        binding.pageSlider.max = (total - 1).coerceAtLeast(0)
-        if (!sliderTracking) {
-            binding.pageSlider.progress = currentPage.coerceIn(0, (total - 1).coerceAtLeast(0))
-        }
-        binding.pageIndicator.text = getString(R.string.reader_page_of, currentPage + 1, total)
+        
+        val percent = if (total > 1) ((currentPage * 100f) / (total - 1)).roundToInt() else 100
+        binding.progressChip.text = getString(R.string.reader_page_progress, currentPage + 1, total, percent)
+        
+        val ratio = if (total > 1) currentPage.toFloat() / (total - 1) else 1f
+        val lp1 = binding.progressTrackFill.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+        lp1.matchConstraintPercentWidth = ratio
+        binding.progressTrackFill.requestLayout()
+
+        val lp2 = binding.immersiveProgressTrackFill.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+        lp2.matchConstraintPercentWidth = ratio
+        binding.immersiveProgressTrackFill.requestLayout()
+
         viewModel.setLastReadPage(currentPage)
         viewModel.setPageCount(total)
-        updateBookmarkIcon()
         refreshSearchStatusIfOpen()
     }
 
@@ -147,32 +154,29 @@ class ReaderActivity : AppCompatActivity() {
     private fun setupChrome() {
         binding.btnBack.setOnClickListener { finish() }
         binding.btnSearch.setOnClickListener { showSearchDialog() }
-        binding.btnBookmark.setOnClickListener { toggleBookmark() }
+        binding.btnContents.setOnClickListener { showContentsSheet() }
         binding.btnOverflow.setOnClickListener { showPopupMenu(binding.btnOverflow) }
 
         binding.btnPrevPage.setOnClickListener { binding.pdfView.scrollToPreviousPage() }
         binding.btnNextPage.setOnClickListener { binding.pdfView.scrollToNextPage() }
 
-        binding.pageSlider.setOnSeekBarChangeListener(object :
-            android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(
-                seekBar: android.widget.SeekBar,
-                progress: Int,
-                fromUser: Boolean
-            ) {
-                if (fromUser && !sliderTracking) {
-                    binding.pdfView.jumpToPage(progress, smoothScroll = true)
+        binding.progressTrackTouch.setOnTouchListener { view, event ->
+            if (totalPages > 0) {
+                val ratio = (event.x / view.width).coerceIn(0f, 1f)
+                val targetPage = (ratio * (totalPages - 1)).roundToInt()
+                if (event.action == MotionEvent.ACTION_DOWN || event.action == MotionEvent.ACTION_MOVE) {
+                    sliderTracking = true
+                    binding.pdfView.jumpToPage(targetPage, smoothScroll = false)
+                } else if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
+                    sliderTracking = false
                 }
             }
+            true
+        }
 
-            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar) {
-                sliderTracking = true
-            }
-
-            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar) {
-                sliderTracking = false
-            }
-        })
+        binding.fabFocus.setOnClickListener {
+            toggleImmersiveMode()
+        }
 
         // Tap or touch the page area to reveal the toolbar; the listener is
         // attached to the inner RecyclerView (attached once the pdf loads) because
@@ -192,12 +196,64 @@ class ReaderActivity : AppCompatActivity() {
      * always shows the chrome (never hides it) and re-arms the auto-hide timer,
      * so controls reappear on tap and disappear again after the delay.
      */
+    private var immersiveMode = false
+    private var originalOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+
+    private fun toggleImmersiveMode() {
+        immersiveMode = !immersiveMode
+        if (immersiveMode) {
+            originalOrientation = requestedOrientation
+            requestedOrientation = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            } else {
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            }
+            
+            // Hide everything
+            binding.readerToolbar.isVisible = false
+            binding.adBannerContainer.root.isVisible = false
+            binding.fabBrowser.isVisible = false
+            binding.fabFocus.isVisible = false
+            binding.btnPrevPage.isVisible = false
+            binding.btnNextPage.isVisible = false
+            binding.immersiveProgressTrackFill.isVisible = true
+            
+            // Hide system bars
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+            androidx.core.view.WindowInsetsControllerCompat(window, binding.root).let { controller ->
+                controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+            hideJob?.cancel()
+        } else {
+            requestedOrientation = originalOrientation
+            
+            binding.immersiveProgressTrackFill.isVisible = false
+            binding.adBannerContainer.root.isVisible = true
+            val prefs = com.linkecosystem.linkviewer.ui.browser.BrowserPrefs(this)
+            binding.fabBrowser.isVisible = prefs.showFab
+            binding.fabFocus.isVisible = true
+            val singlePage = viewModel.effectiveSettings.value.readingMode == com.linkecosystem.linkviewer.data.model.ReadingMode.SINGLE_PAGE
+            binding.btnPrevPage.isVisible = singlePage
+            binding.btnNextPage.isVisible = singlePage
+            
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, true)
+            androidx.core.view.WindowInsetsControllerCompat(window, binding.root).show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            
+            revealChrome()
+        }
+    }
+
     private fun attachCanvasRevealListener() {
         if (revealListenerAttached) return
         revealListenerAttached = true
         binding.pdfView.recyclerView.setOnTouchListener { _, event ->
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                revealChrome()
+                if (immersiveMode) {
+                    toggleImmersiveMode()
+                } else {
+                    revealChrome()
+                }
             }
             false
         }
@@ -207,7 +263,6 @@ class ReaderActivity : AppCompatActivity() {
         if (!toolbarVisible) {
             toolbarVisible = true
             binding.readerToolbar.isVisible = true
-            binding.readerBottomBar.isVisible = true
         }
         scheduleAutoHide()
     }
@@ -216,10 +271,9 @@ class ReaderActivity : AppCompatActivity() {
         hideJob?.cancel()
         hideJob = lifecycleScope.launch {
             delay(viewModel.effectiveSettings.value.toolbarDelaySeconds * 1000L)
-            if (toolbarVisible) {
+            if (toolbarVisible && !immersiveMode) {
                 toolbarVisible = false
                 binding.readerToolbar.isVisible = false
-                binding.readerBottomBar.isVisible = false
             }
         }
     }
@@ -258,9 +312,7 @@ class ReaderActivity : AppCompatActivity() {
                         }
                     }
                 }
-                launch {
-                    viewModel.bookmarks.collect { updateBookmarkIcon() }
-                }
+
             }
         }
     }
@@ -319,14 +371,7 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateBookmarkIcon() {
-        val bookmarked = viewModel.bookmarks.value.any { it.pageNumber == currentPage }
-        binding.btnBookmark.setImageResource(
-            if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark
-        )
-    }
 
-    // ------------------------------------------------------------------ search
 
     private fun showSearchDialog() {
         val dialogBinding = DialogSearchBinding.inflate(layoutInflater)
@@ -411,6 +456,7 @@ class ReaderActivity : AppCompatActivity() {
                 }
                 R.id.action_page_overview -> { showThumbnailsSheet(); true }
                 R.id.action_jump_to_page -> { showJumpToPageDialog(); true }
+                R.id.action_bookmark_this_page -> { toggleBookmark(); true }
                 R.id.action_bookmarks -> { showBookmarksSheet(); true }
                 R.id.action_file_settings -> { showFileSettingsSheet(); true }
                 R.id.action_share -> { sharePdf(); true }
@@ -419,6 +465,21 @@ class ReaderActivity : AppCompatActivity() {
             }
         }
         popup.show()
+    }
+
+    private fun showContentsSheet() {
+        lifecycleScope.launch {
+            val outline = viewModel.extractContents()
+            val sheet = ContentsBottomSheet().apply {
+                configure(outline, currentPage)
+                setListener(object : ContentsBottomSheet.Listener {
+                    override fun onPageClick(page: Int) {
+                        binding.pdfView.jumpToPage(page, smoothScroll = true)
+                    }
+                })
+            }
+            sheet.show(supportFragmentManager, ContentsBottomSheet.TAG)
+        }
     }
 
     private fun showFileSettingsSheet() {

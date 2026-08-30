@@ -189,6 +189,23 @@ class ReaderViewModel(
 
     fun search(query: String): List<PdfTextIndex.Match> =
         textIndex?.search(query) ?: emptyList()
+        
+    suspend fun extractContents(): List<com.linkecosystem.linkviewer.utils.PdfContentsExtractor.OutlineEntry> {
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val uriStr = _document.value?.uri ?: return@withContext emptyList()
+            val uri = android.net.Uri.parse(uriStr)
+            val file = if (uri.scheme == "file") {
+                java.io.File(uri.path!!)
+            } else {
+                java.io.File(repository.context.cacheDir, "pdf_cache_${_document.value?.id}.pdf")
+            }
+            if (file.exists()) {
+                com.linkecosystem.linkviewer.utils.PdfContentsExtractor.extract(file)
+            } else {
+                emptyList()
+            }
+        }
+    }
 
     fun repository(): LibraryRepository = repository
 
