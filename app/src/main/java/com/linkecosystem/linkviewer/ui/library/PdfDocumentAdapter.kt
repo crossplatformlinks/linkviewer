@@ -12,7 +12,6 @@ import com.linkecosystem.linkviewer.data.model.PdfDocument
 import com.linkecosystem.linkviewer.databinding.ItemPdfGridBinding
 import com.linkecosystem.linkviewer.databinding.ItemPdfListBinding
 import com.linkecosystem.linkviewer.utils.Formatters
-import com.linkecosystem.linkviewer.utils.ThumbnailUtils
 
 /**
  * Adapter for the Library's main list. Switches between LIST and GRID item
@@ -66,18 +65,7 @@ class PdfDocumentAdapter(
         targetWidth: Int
     ) {
         imageView.setImageResource(R.drawable.ic_document)
-        if (showThumbnails && doc.thumbnailPath != null) {
-            imageView.tag = doc.thumbnailPath
-            val path = doc.thumbnailPath
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                val bitmap = ThumbnailUtils.load(path, targetWidth)
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    if (imageView.tag == path && bitmap != null) {
-                        imageView.setImageBitmap(bitmap)
-                    }
-                }
-            }
-        }
+        imageView.setColorFilter(imageView.context.getColor(R.color.accent))
     }
 
     inner class ListViewHolder(private val binding: ItemPdfListBinding) :

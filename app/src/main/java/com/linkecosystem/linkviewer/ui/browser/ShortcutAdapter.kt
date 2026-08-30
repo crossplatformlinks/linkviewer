@@ -27,10 +27,10 @@ class ShortcutAdapter(
 
             if (item.isAdd) {
                 binding.root.setOnClickListener { onAddClick() }
-                binding.shortcutIcon.strokeColor = binding.root.context.getColor(com.linkecosystem.linkviewer.R.color.accent)
-                binding.shortcutIcon.strokeWidth = 2
+                binding.shortcutIcon.setBackgroundResource(com.linkecosystem.linkviewer.R.drawable.bg_shortcut_add)
             } else {
                 binding.root.setOnClickListener { onShortcutClick(item) }
+                binding.shortcutIcon.setBackgroundResource(com.linkecosystem.linkviewer.R.drawable.bg_elevated_md)
             }
         }
     }

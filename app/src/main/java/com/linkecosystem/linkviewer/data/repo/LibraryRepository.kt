@@ -11,7 +11,7 @@ import com.linkecosystem.linkviewer.data.model.BookmarkWithDocument
 import com.linkecosystem.linkviewer.data.model.FileSettings
 import com.linkecosystem.linkviewer.data.model.PdfDocument
 import com.linkecosystem.linkviewer.utils.PdfScanner
-import com.linkecosystem.linkviewer.utils.ThumbnailUtils
+
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -55,29 +55,31 @@ class LibraryRepository(context: Context) {
         }
 
         for (pdf in scanned) {
-            val existing = documentDao.getByUri(pdf.uri.toString())
-            if (existing != null) {
-                documentDao.setFileSize(existing.id, pdf.fileSize)
-                documentDao.setDateModified(existing.id, pdf.dateModified)
-                if (existing.thumbnailPath == null) {
-                    generateThumbnail(appContext, pdf.uri, existing.id, existing.filename)
-                }
-            } else {
-                val now = System.currentTimeMillis()
-                val id = documentDao.upsert(
-                    PdfDocument(
-                        uri = pdf.uri.toString(),
-                        filename = pdf.filename,
-                        fileSize = pdf.fileSize,
-                        pageCount = 0,
-                        dateAdded = pdf.dateAdded.takeIf { it > 0 } ?: now,
-                        dateModified = pdf.dateModified.takeIf { it > 0 } ?: now,
-                        lastOpened = 0L
+            try {
+                val existing = documentDao.getByUri(pdf.uri.toString())
+                if (existing != null) {
+                    documentDao.setFileSize(existing.id, pdf.fileSize)
+                    documentDao.setDateModified(existing.id, pdf.dateModified)
+                } else {
+                    val now = System.currentTimeMillis()
+                    val id = documentDao.upsert(
+                        PdfDocument(
+                            uri = pdf.uri.toString(),
+                            filename = pdf.filename,
+                            fileSize = pdf.fileSize,
+                            pageCount = 0,
+                            dateAdded = pdf.dateAdded.takeIf { it > 0 } ?: now,
+                            dateModified = pdf.dateModified.takeIf { it > 0 } ?: now,
+                            lastOpened = 0L
+                        )
                     )
-                )
-                generateThumbnail(appContext, pdf.uri, id, pdf.filename)
-                // Create the default per-file settings row up front.
-                fileSettingsDao.upsert(FileSettings(documentId = id))
+                    // Create the default per-file settings row up front.
+                    fileSettingsDao.upsert(FileSettings(documentId = id))
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                com.linkecosystem.linkviewer.utils.AppLogger.e("Failed to process pdf ${pdf.uri}", t)
             }
         }
 
@@ -90,17 +92,17 @@ class LibraryRepository(context: Context) {
         if (validUris.isEmpty()) return
         documentDao.getAllUris()
             .filterNot { it in validUris }
-            .forEach { uri -> documentDao.deleteByUri(uri) }
+            .forEach { uri ->
+                try {
+                    documentDao.deleteByUri(uri)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    com.linkecosystem.linkviewer.utils.AppLogger.e("Failed to prune missing pdf $uri", t)
+                }
+            }
     }
 
-    private suspend fun generateThumbnail(context: Context, uri: Uri, id: Long, filename: String) {
-        try {
-            val path = ThumbnailUtils.generate(context, uri, id)
-            if (path != null) documentDao.setThumbnailPath(id, path)
-        } catch (t: Throwable) {
-            com.linkecosystem.linkviewer.utils.AppLogger.e("Thumbnail failed for $filename", t)
-        }
-    }
 
     // ------------------------------------------------------------------ lifecycle
 
@@ -131,7 +133,6 @@ class LibraryRepository(context: Context) {
                 dateModified = now
             )
         )
-        generateThumbnail(appContext, uri, id, filename ?: "Imported PDF")
         fileSettingsDao.upsert(FileSettings(documentId = id))
         return id
     }
