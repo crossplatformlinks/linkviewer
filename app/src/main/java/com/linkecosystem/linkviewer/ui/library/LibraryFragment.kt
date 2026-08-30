@@ -21,7 +21,6 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.linkecosystem.linkviewer.R
-import com.linkecosystem.linkviewer.ads.Ads
 import com.linkecosystem.linkviewer.data.model.LibraryView
 import com.linkecosystem.linkviewer.databinding.FragmentLibraryBinding
 import com.linkecosystem.linkviewer.ui.reader.ReaderActivity
@@ -52,7 +51,6 @@ class LibraryFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         AppLogger.i("LibraryFragment.onViewCreated")
 
-        Ads.attach(binding.adBannerContainer.adBanner)
         setupRecyclers()
         setupInteractions()
         observeState()

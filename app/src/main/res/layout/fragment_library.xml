@@ -114,7 +114,7 @@
         android:id="@+id/swipe_refresh"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/all_files_header">
@@ -129,7 +129,7 @@
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
                 android:paddingTop="@dimen/spacing_xs"
-                android:paddingBottom="80dp" />
+                android:paddingBottom="@dimen/spacing_xs" />
 
             <!-- Empty state (no PDFs found) -->
             <LinearLayout
@@ -182,9 +182,10 @@
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
     <!--
-        FAB: bottom-right, above the ad banner.
+        FAB: bottom-right corner.
         Opens the in-app file explorer to browse and pick any PDF directly.
-        Constrained above the banner strip so it's never hidden behind it.
+        The activity-level ad banner sits below the fragment container, so the
+        FAB is pinned above the bottom of the fragment area only.
     -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab_browse"
@@ -195,17 +196,8 @@
         android:backgroundTint="@color/accent"
         android:contentDescription="@string/library_browse_files"
         android:src="@drawable/ic_folder_open"
-        app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:tint="@color/text_on_accent" />
 
-    <!-- Fixed AdMob banner, pinned to the bottom. -->
-    <include
-        android:id="@+id/ad_banner_container"
-        layout="@layout/view_ad_banner"
-        android:layout_width="0dp"
-        android:layout_height="@dimen/banner_height"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
 </androidx.constraintlayout.widget.ConstraintLayout>

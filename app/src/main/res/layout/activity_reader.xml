@@ -19,8 +19,9 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- Auto-hiding top toolbar (overlays the canvas). -->
     <!--
+        Auto-hiding top toolbar (overlays the canvas).
+
         THEMING NOTE: The top toolbar MUST use an opaque, app-themed surface
         color — never a translucent overlay (like scrim) — so that the PDF
         page's own background color cannot bleed through into the chrome.
@@ -61,6 +62,33 @@
             android:textColor="@color/text_primary"
             android:textSize="@dimen/text_md" />
 
+        <!--
+            Compact progress chip: shows "4/26 · 15%" styled as an orange pill.
+            Sits alongside the title without crowding the action buttons.
+        -->
+        <TextView
+            android:id="@+id/progress_chip"
+            android:layout_width="wrap_content"
+            android:layout_height="24dp"
+            android:layout_gravity="center_vertical"
+            android:layout_marginEnd="@dimen/spacing_xs"
+            android:background="@drawable/bg_progress_chip"
+            android:fontFamily="@font/jetbrains_mono"
+            android:gravity="center"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:textColor="@color/accent"
+            android:textSize="@dimen/text_xs" />
+
+        <ImageButton
+            android:id="@+id/btn_contents"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_contents"
+            android:src="@drawable/ic_list_view"
+            app:tint="@color/text_primary" />
+
         <ImageButton
             android:id="@+id/btn_search"
             android:layout_width="48dp"
@@ -68,15 +96,6 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/cd_search"
             android:src="@drawable/ic_search"
-            app:tint="@color/text_primary" />
-
-        <ImageButton
-            android:id="@+id/btn_bookmark"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/cd_bookmark"
-            android:src="@drawable/ic_bookmark"
             app:tint="@color/text_primary" />
 
         <ImageButton
@@ -90,77 +109,117 @@
     </LinearLayout>
 
     <!--
-        Bottom bar: opaque app-themed surface, never translucent.
-        A 1dp accent-tinted top border visually separates the bar from the
-        reading canvas without letting any page color bleed through.
+        Hairline progress track — 2dp tall, sits flush below the toolbar.
+        The filled portion (accent color) is updated programmatically as the
+        user scrolls. Tap or drag on this view jumps to the tapped page position.
+        Visibility is tied to the toolbar: hidden together in immersive mode,
+        but a separate faint version is drawn over the canvas in that mode.
     -->
-    <LinearLayout
-        android:id="@+id/reader_bottom_bar"
+    <View
+        android:id="@+id/progress_track_bg"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_elevated_md" android:elevation="4dp" android:clipToOutline="true"
-        android:orientation="vertical"
-        android:paddingStart="@dimen/spacing_md"
-        android:paddingEnd="@dimen/spacing_md"
-        android:paddingBottom="@dimen/spacing_xxs"
-        android:paddingTop="2dp"
-        app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
+        android:layout_height="2dp"
+        android:background="@color/surface_high"
+        android:elevation="4dp"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/reader_toolbar" />
 
-        <SeekBar
-            android:id="@+id/page_slider"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/page_slider_height"
-            android:max="0"
-            android:progressTint="@color/accent"
-            android:thumbTint="@color/accent" />
+    <View
+        android:id="@+id/progress_track_fill"
+        android:layout_width="0dp"
+        android:layout_height="2dp"
+        android:background="@color/accent"
+        android:elevation="5dp"
+        app:layout_constraintEnd_toEndOf="@id/progress_track_bg"
+        app:layout_constraintStart_toStartOf="@id/progress_track_bg"
+        app:layout_constraintTop_toBottomOf="@id/reader_toolbar" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+    <!--
+        Invisible touch target overlaid on the hairline track for tap/drag-to-seek.
+        Taller than 2dp so it's easy to hit.
+    -->
+    <View
+        android:id="@+id/progress_track_touch"
+        android:layout_width="0dp"
+        android:layout_height="24dp"
+        android:background="@android:color/transparent"
+        android:elevation="6dp"
+        app:layout_constraintEnd_toEndOf="@id/progress_track_bg"
+        app:layout_constraintStart_toStartOf="@id/progress_track_bg"
+        app:layout_constraintTop_toBottomOf="@id/reader_toolbar" />
 
-            <ImageButton
-                android:id="@+id/btn_prev_page"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/search_prev"
-                android:src="@drawable/ic_chevron_up"
-                android:visibility="gone"
-                app:tint="@color/text_primary" />
+    <!--
+        Single-page navigation buttons (only visible in SINGLE_PAGE reading mode).
+        These were previously in the bottom bar; now float above the ad banner.
+    -->
+    <ImageButton
+        android:id="@+id/btn_prev_page"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="@dimen/spacing_md"
+        android:layout_marginBottom="@dimen/spacing_md"
+        android:background="@drawable/bg_elevated_md"
+        android:contentDescription="@string/search_prev"
+        android:elevation="8dp"
+        android:src="@drawable/ic_chevron_up"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
+        app:layout_constraintStart_toStartOf="parent"
+        app:tint="@color/text_primary" />
 
-            <TextView
-                android:id="@+id/page_indicator"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="@font/jetbrains_mono"
-                android:gravity="center"
-                android:textColor="@color/accent"
-                android:textSize="@dimen/text_md" />
-
-            <ImageButton
-                android:id="@+id/btn_next_page"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/search_next"
-                android:src="@drawable/ic_chevron_down"
-                android:visibility="gone"
-                app:tint="@color/text_primary" />
-        </LinearLayout>
-    </LinearLayout>
+    <ImageButton
+        android:id="@+id/btn_next_page"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="@dimen/spacing_md"
+        android:layout_marginBottom="@dimen/spacing_xxs"
+        android:background="@drawable/bg_elevated_md"
+        android:contentDescription="@string/search_next"
+        android:elevation="8dp"
+        android:src="@drawable/ic_chevron_down"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/btn_prev_page"
+        app:layout_constraintStart_toStartOf="parent"
+        app:tint="@color/text_primary" />
 
     <!--
         Fixed AdMob banner. Anchored to the bottom of the screen and NEVER
-        hidden: the toolbar / bottom-bar hide and show above it, while the
-        reading canvas is always sized to leave this strip clear.
+        hidden: the toolbar hides and shows above it, while the reading canvas
+        is always sized to leave this strip clear.
     -->
+    <include
+        android:id="@+id/ad_banner_container"
+        layout="@layout/view_ad_banner"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/banner_height"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 
-    <!-- In-app floating browser button -->
+    <!--
+        Floating button cluster — bottom-right corner of the page canvas.
+        Contains the in-app browser button and the new rotate/focus mode button.
+        Both buttons stack vertically above the ad banner.
+    -->
+    <FrameLayout
+        android:id="@+id/fab_focus"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:background="@drawable/bg_fab_browser"
+        android:elevation="12dp"
+        android:layout_marginEnd="@dimen/spacing_md"
+        android:layout_marginBottom="@dimen/spacing_xxs"
+        app:layout_constraintBottom_toTopOf="@id/fab_browser"
+        app:layout_constraintEnd_toEndOf="parent">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="⤢"
+            android:textSize="22sp" />
+    </FrameLayout>
+
     <FrameLayout
         android:id="@+id/fab_browser"
         android:layout_width="52dp"
@@ -170,7 +229,7 @@
         android:visibility="visible"
         android:layout_marginEnd="@dimen/spacing_md"
         android:layout_marginBottom="@dimen/spacing_md"
-        app:layout_constraintBottom_toTopOf="@id/reader_bottom_bar"
+        app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
         app:layout_constraintEnd_toEndOf="parent">
         <TextView
             android:layout_width="wrap_content"
@@ -180,12 +239,20 @@
             android:textSize="22sp" />
     </FrameLayout>
 
-    <include
-        android:id="@+id/ad_banner_container"
-        layout="@layout/view_ad_banner"
+    <!--
+        Immersive-mode faint hairline — always visible regardless of toolbar state,
+        so the reader has a sense of position even in full immersive focus mode.
+        Normally hidden; shown only when immersive mode is active.
+    -->
+    <View
+        android:id="@+id/immersive_progress_track_fill"
         android:layout_width="0dp"
-        android:layout_height="@dimen/banner_height"
-        app:layout_constraintBottom_toBottomOf="parent"
+        android:layout_height="2dp"
+        android:background="@color/accent_soft"
+        android:elevation="3dp"
+        android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
 </androidx.constraintlayout.widget.ConstraintLayout>
