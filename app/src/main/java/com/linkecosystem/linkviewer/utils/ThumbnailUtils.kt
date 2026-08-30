@@ -21,7 +21,7 @@ object ThumbnailUtils {
     private const val THUMB_HEIGHT = 512
 
     /** In-memory bitmap cache keyed by cache file path. */
-    private val memoryCache = object : LruCache<String, Bitmap>(20) {
+    private val memoryCache = object : LruCache<String, Bitmap>(20 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int =
             value.byteCount / 1024
     }

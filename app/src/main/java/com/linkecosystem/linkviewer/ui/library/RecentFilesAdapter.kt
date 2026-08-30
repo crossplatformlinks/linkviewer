@@ -2,6 +2,7 @@ package com.linkecosystem.linkviewer.ui.library
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import kotlinx.coroutines.launch
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -26,9 +27,19 @@ class RecentFilesAdapter(
     inner class RecentViewHolder(private val binding: ItemRecentBinding) :
         RecyclerView.ViewHolder(binding.root) {
         fun bind(doc: PdfDocument) {
+            binding.itemThumbnail.setImageResource(com.linkecosystem.linkviewer.R.drawable.ic_document)
             if (doc.thumbnailPath != null) {
-                ThumbnailUtils.load(doc.thumbnailPath, binding.itemThumbnail.width.takeIf { it > 0 } ?: 108)
-                    ?.let { binding.itemThumbnail.setImageBitmap(it) }
+                binding.itemThumbnail.tag = doc.thumbnailPath
+                val path = doc.thumbnailPath
+                val targetW = binding.itemThumbnail.width.takeIf { it > 0 } ?: 108
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    val bitmap = ThumbnailUtils.load(path, targetW)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        if (binding.itemThumbnail.tag == path && bitmap != null) {
+                            binding.itemThumbnail.setImageBitmap(bitmap)
+                        }
+                    }
+                }
             }
             binding.itemPagesBadge.text = if (doc.pageCount > 0) "${doc.pageCount} pg" else "—"
             binding.itemFilename.text = doc.filename

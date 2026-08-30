@@ -549,8 +549,25 @@ class BrowserDialogFragment : DialogFragment() {
         sheet.show(childFragmentManager, BrowserMenuBottomSheet.TAG)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        // WebViews are not Parcelable and cannot survive process death.
+        // If we let the FragmentManager save and restore this fragment, the
+        // restored instance will have no tab state but a fresh View — leading
+        // to crashes on relaunch. Dismiss before state is saved so the system
+        // never tries to restore us.
+        dismissAllowingStateLoss()
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
+        // Destroy all WebViews to free renderer resources before nulling the binding.
+        for (tab in tabs) {
+            tab.webView.stopLoading()
+            tab.webView.destroy()
+        }
+        tabs.clear()
+        currentTabIndex = -1
         _binding = null
     }
 }

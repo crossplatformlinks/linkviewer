@@ -66,7 +66,7 @@
             android:id="@+id/btn_close_tab"
             android:layout_width="24dp"
             android:layout_height="24dp"
-            android:background="@drawable/bg_elevated_md" android:elevation="4dp" android:clipToOutline="true"
+            android:background="@drawable/bg_surface_2"
             android:layout_margin="4dp"
             android:src="@drawable/ic_close"
             app:tint="@color/text_dim"

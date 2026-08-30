@@ -24,11 +24,13 @@ object Ads {
             return
         }
         try {
-            adView.adUnitId = AdConfig.bannerAdUnitId
-            // The unit ID is Google's official TEST banner, which serves test
-            // ads without any test-device configuration.
+            // adUnitId is already set in view_ad_banner.xml via ads:adUnitId.
+            // Do NOT set it again here — the AdMob SDK throws
+            // IllegalStateException("The ad unit ID can only be set once on AdView")
+            // if you try to reassign it after an ad has loaded, crashing the app
+            // on every launch after the first.
             adView.loadAd(AdRequest.Builder().build())
-            AppLogger.i("Ads.attach: banner load requested (${AdConfig.bannerAdUnitId})")
+            AppLogger.i("Ads.attach: banner load requested (${adView.adUnitId})")
         } catch (t: Throwable) {
             AppLogger.e("Ads.attach: failed to load banner — continuing without ads", t)
         }

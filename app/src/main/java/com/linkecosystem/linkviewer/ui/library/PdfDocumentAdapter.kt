@@ -6,6 +6,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.linkecosystem.linkviewer.R
+import kotlinx.coroutines.launch
 import com.linkecosystem.linkviewer.data.model.LibraryView
 import com.linkecosystem.linkviewer.data.model.PdfDocument
 import com.linkecosystem.linkviewer.databinding.ItemPdfGridBinding
@@ -64,13 +65,19 @@ class PdfDocumentAdapter(
         doc: PdfDocument,
         targetWidth: Int
     ) {
+        imageView.setImageResource(R.drawable.ic_document)
         if (showThumbnails && doc.thumbnailPath != null) {
-            ThumbnailUtils.load(doc.thumbnailPath, targetWidth)?.let { bitmap ->
-                imageView.setImageBitmap(bitmap)
-                return
+            imageView.tag = doc.thumbnailPath
+            val path = doc.thumbnailPath
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                val bitmap = ThumbnailUtils.load(path, targetWidth)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    if (imageView.tag == path && bitmap != null) {
+                        imageView.setImageBitmap(bitmap)
+                    }
+                }
             }
         }
-        imageView.setImageResource(R.drawable.ic_document)
     }
 
     inner class ListViewHolder(private val binding: ItemPdfListBinding) :
