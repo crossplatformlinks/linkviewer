@@ -82,6 +82,12 @@ class ReaderActivity : AppCompatActivity() {
             val frag = com.linkecosystem.linkviewer.ui.browser.BrowserDialogFragment.newInstance(null)
             frag.show(supportFragmentManager, tag)
         }
+        val isLandscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (isLandscape) {
+            binding.adBannerContainer.root.isVisible = false
+            binding.fabBrowser.isVisible = false
+        }
+
         observeState()
     }
 
@@ -279,6 +285,7 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     // ------------------------------------------------------------------ state
+
 
     private fun observeState() {
         lifecycleScope.launch {
@@ -579,6 +586,19 @@ class ReaderActivity : AppCompatActivity() {
         super.onStop()
         // Flush the last-read page immediately (the debounced save may be pending).
         viewModel.updateFileSettings { it.copy(lastReadPage = currentPage) }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val isLandscape = newConfig.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (isLandscape) {
+            binding.adBannerContainer.root.isVisible = false
+            binding.fabBrowser.isVisible = false
+        } else if (!immersiveMode) {
+            binding.adBannerContainer.root.isVisible = true
+            val prefs = com.linkecosystem.linkviewer.ui.browser.BrowserPrefs(this)
+            binding.fabBrowser.isVisible = prefs.showFab
+        }
     }
 
     override fun onDestroy() {

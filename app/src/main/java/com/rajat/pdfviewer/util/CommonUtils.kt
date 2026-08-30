@@ -15,7 +15,7 @@ class CommonUtils {
          * only canvas-scales the already-rendered bitmap) stays crisp up to the
          * max zoom level instead of pixelating.
          */
-        const val RENDER_SCALE = 2.0f
+        const val RENDER_SCALE = 3.0f
 
         object BitmapPool {
             // Byte-bounded pool. Counting objects instead of bytes is unsafe with

@@ -28,7 +28,6 @@ class AboutFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         binding.aboutVersion.text = getString(R.string.settings_version, BuildConfig.VERSION_NAME)
-        Ads.attach(binding.adBannerContainer.adBanner)
     }
 
     override fun onDestroyView() {

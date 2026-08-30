@@ -287,6 +287,25 @@ internal class PdfViewAdapter(
             runCatching { parentView.recyclerView.requestLayout() }
         }
 
+        fun forceRenderAtCurrentScale() {
+            val page = currentBoundPage
+            if (page == RecyclerView.NO_POSITION) return
+            val displayWidth = itemBinding.pageView.width.takeIf { it > 0 }
+                ?: itemView.width.takeIf { it > 0 }
+                ?: context.resources.displayMetrics.widthPixels
+            val targetWidth = renderWidthFor(displayWidth)
+            val currentBitmap = displayedBitmap
+            if (currentBitmap != null && currentBitmap.width >= targetWidth) {
+                return
+            }
+            renderer.getPageDimensionsAsync(page) { size ->
+                if (currentBoundPage != page) return@getPageDimensionsAsync
+                val aspectRatio = size.width.toFloat() / size.height.toFloat()
+                val height = (displayWidth / aspectRatio).toInt()
+                renderAndApplyBitmap(page, displayWidth, height)
+            }
+        }
+
         fun cancelJobs() {
             cancelPendingRenderIfNeeded()
             scope.cancel()
@@ -355,7 +374,7 @@ internal class PdfViewAdapter(
         }
 
         private fun renderWidthFor(displayWidth: Int): Int =
-            (displayWidth.toFloat() * CommonUtils.RENDER_SCALE).toInt().coerceAtLeast(displayWidth)
+            (displayWidth.toFloat() * CommonUtils.RENDER_SCALE * parentView.getZoomScale()).toInt().coerceAtLeast(displayWidth).coerceAtMost(displayWidth * 4)
 
         private fun renderHeightFor(renderWidth: Int, displayWidth: Int, displayHeight: Int): Int =
             (renderWidth.toFloat() * displayHeight / displayWidth).toInt().coerceAtLeast(1)

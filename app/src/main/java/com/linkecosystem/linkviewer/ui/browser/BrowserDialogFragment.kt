@@ -83,7 +83,6 @@ class BrowserDialogFragment : DialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         
-        Ads.attach(binding.adBannerContainer.adBanner)
         
         setupHomeScreen()
         setupInteractions()

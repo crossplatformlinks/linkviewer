@@ -108,6 +108,7 @@
             android:exported="false"
             android:label="@string/app_name"
             android:theme="@style/Theme.LinkViewer"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:windowSoftInputMode="adjustResize" />
             
         <!-- File Explorer -->
@@ -123,6 +124,7 @@
             android:exported="false"
             android:label="Link Browser"
             android:theme="@style/Theme.LinkViewer"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:windowSoftInputMode="adjustResize" />
             
         <activity

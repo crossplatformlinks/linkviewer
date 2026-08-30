@@ -1,0 +1,3 @@
+#!/bin/bash
+sed -i '/override fun onDestroy/i \
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {\n        super.onConfigurationChanged(newConfig)\n        val isLandscape = newConfig.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE\n        if (isLandscape) {\n            binding.adBannerContainer.root.isVisible = false\n            binding.fabBrowser.isVisible = false\n        } else if (!immersiveMode) {\n            binding.adBannerContainer.root.isVisible = true\n            val prefs = com.linkecosystem.linkviewer.ui.browser.BrowserPrefs(this)\n            binding.fabBrowser.isVisible = prefs.showFab\n        }\n    }\n' app/src/main/java/com/linkecosystem/linkviewer/ui/reader/ReaderActivity.kt

@@ -37,7 +37,6 @@ class RecentFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        Ads.attach(binding.adBannerContainer.adBanner)
 
         val adapter = PdfDocumentAdapter { doc ->
             viewModel.openDocument(doc.id)

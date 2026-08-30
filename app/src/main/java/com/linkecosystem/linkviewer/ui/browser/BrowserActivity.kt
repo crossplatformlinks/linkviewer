@@ -52,7 +52,6 @@ class BrowserActivity : AppCompatActivity() {
         AdBlocker.isYtAdBlockEnabled    = prefs.blockYtAds
         AdBlocker.isTrackerBlockEnabled = prefs.blockTrackers
 
-        Ads.attach(binding.adBannerContainer.adBanner)
         updateStats()
         setupWebView()
         setupInteractions()

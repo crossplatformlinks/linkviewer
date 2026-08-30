@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout android:background="@color/black" android:layout_height="match_parent" android:layout_width="match_parent" xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" xmlns:tools="http://schemas.android.com/tools">
-<ScrollView android:fillViewport="true" android:layout_height="0dp" android:layout_width="0dp" android:scrollbars="none" app:layout_constraintBottom_toTopOf="@id/ad_banner_container" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent">
+<ScrollView android:fillViewport="true" android:layout_height="0dp" android:layout_width="0dp" android:scrollbars="none" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent">
 <LinearLayout android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="vertical" android:paddingBottom="@dimen/spacing_lg"><TextView android:layout_height="wrap_content" android:layout_width="match_parent" android:paddingEnd="@dimen/spacing_md" android:paddingStart="@dimen/spacing_md" android:paddingTop="@dimen/spacing_md" android:text="@string/settings_reading" style="@style/TextAppearance.LinkViewer.Section"/><LinearLayout android:background="@drawable/bg_elevated_lg" android:clipToOutline="true" android:elevation="8dp" android:layout_height="wrap_content" android:layout_marginBottom="@dimen/spacing_md" android:layout_marginHorizontal="@dimen/spacing_md" android:layout_width="match_parent" android:orientation="vertical"><LinearLayout android:id="@+id/row_theme" style="@style/SettingsRow">
 <TextView android:text="@string/settings_theme" style="@style/SettingsRowTitle"/>
 <TextView android:id="@+id/value_theme" style="@style/SettingsRowValue" tools:text="Dark"/>
@@ -41,5 +41,4 @@
 </LinearLayout></LinearLayout></LinearLayout>
 </ScrollView>
 <!-- Fixed AdMob banner, pinned to the bottom. -->
-<include android:id="@+id/ad_banner_container" android:layout_height="@dimen/banner_height" android:layout_width="0dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" layout="@layout/view_ad_banner"/>
 </androidx.constraintlayout.widget.ConstraintLayout>

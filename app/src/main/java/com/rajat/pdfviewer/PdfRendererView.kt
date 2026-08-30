@@ -255,6 +255,18 @@ class PdfRendererView @JvmOverloads constructor(
             }
         }, 500) // Adjust delay as needed
 
+        recyclerView.setOnZoomSettledListener { _ ->
+            val layoutManager = recyclerView.layoutManager as? LinearLayoutManager ?: return@setOnZoomSettledListener
+            val first = layoutManager.findFirstVisibleItemPosition()
+            val last = layoutManager.findLastVisibleItemPosition()
+            if (first != RecyclerView.NO_POSITION && last != RecyclerView.NO_POSITION) {
+                for (i in first..last) {
+                    val holder = recyclerView.findViewHolderForAdapterPosition(i) as? PdfViewAdapter.PdfPageViewHolder
+                    holder?.forceRenderAtCurrentScale()
+                }
+            }
+        }
+
         recyclerView.setOnZoomChangeListener { isZoomedIn, scale ->
             zoomListener?.onZoomChanged(isZoomedIn, scale)
         }

@@ -36,7 +36,6 @@ class BookmarksFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        Ads.attach(binding.adBannerContainer.adBanner)
 
         val adapter = BookmarkWithDocumentAdapter { item ->
             ReaderActivity.launch(
