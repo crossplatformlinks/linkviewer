@@ -28,7 +28,6 @@ enum class SortKey { NAME, DATE_MODIFIED, DATE_ADDED, SIZE, LAST_OPENED }
 
 data class LibraryUiState(
     val documents: List<PdfDocument> = emptyList(),
-    val recent: List<PdfDocument> = emptyList(),
     val loading: Boolean = false,
     val hasPermission: Boolean = true
 )
@@ -64,15 +63,13 @@ class LibraryViewModel(
         allDocuments,
         searchQuery,
         sortKey,
-        sortDescending,
-        recentFiles
-    ) { docs, query, sort, desc, recent ->
+        sortDescending
+    ) { docs, query, sort, desc ->
         val filtered = docs.filter {
             query.isBlank() || it.filename.contains(query, ignoreCase = true)
         }.sortedWith(comparator(sort))
         LibraryUiState(
-            documents = if (desc) filtered.asReversed() else filtered,
-            recent = recent
+            documents = if (desc) filtered.asReversed() else filtered
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LibraryUiState())
 

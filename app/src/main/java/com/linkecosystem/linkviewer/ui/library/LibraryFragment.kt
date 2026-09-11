@@ -119,14 +119,21 @@ class LibraryFragment : Fragment() {
                 launch {
                     viewModel.uiState.collect { state ->
                         documentAdapter.submitList(state.documents)
-                        recentAdapter.submitList(state.recent)
-                        binding.recentHeader.isVisible = state.recent.isNotEmpty()
-                        binding.recentRecycler.isVisible = state.recent.isNotEmpty()
                         val empty = state.documents.isEmpty()
                         binding.emptyState.isVisible = empty
-                        
+
                         binding.allFilesHeader.text = getString(R.string.library_all_files_count, state.documents.size)
                         binding.allFilesHeader.isVisible = !empty
+                    }
+                }
+                // Observe the Recent strip from the same recentFiles StateFlow that
+                // RecentFragment uses directly — this guarantees both screens reflect
+                // the identical lastOpened-sorted query with no intermediate transform.
+                launch {
+                    viewModel.recentFiles.collect { recent ->
+                        recentAdapter.submitList(recent)
+                        binding.recentHeader.isVisible = recent.isNotEmpty()
+                        binding.recentRecycler.isVisible = recent.isNotEmpty()
                     }
                 }
                 launch {
