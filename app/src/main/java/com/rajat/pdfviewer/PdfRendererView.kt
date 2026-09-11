@@ -29,6 +29,8 @@ import com.rajat.pdfviewer.util.CacheHelper
 import com.rajat.pdfviewer.util.CacheManager
 import com.rajat.pdfviewer.util.CacheStrategy
 import com.rajat.pdfviewer.util.CommonUtils
+import com.linkecosystem.linkviewer.data.model.PdfAnnotation
+import com.linkecosystem.linkviewer.ui.reader.PdfSelectionView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,6 +48,7 @@ class PdfRendererView @JvmOverloads constructor(
 ) : FrameLayout(context, attrs, defStyleAttr), DefaultLifecycleObserver {
 
     // region Core rendering
+    var pdfFile: File? = null
     private lateinit var pdfRendererCore: PdfRendererCore
     private lateinit var pdfViewAdapter: PdfViewAdapter
     private var pdfRendererCoreInitialised = false
@@ -86,6 +89,24 @@ class PdfRendererView @JvmOverloads constructor(
     var zoomListener: ZoomListener? = null
     var statusListener: StatusCallBack? = null
 
+    var selectionListener: PdfSelectionView.Listener? = null
+        set(value) {
+            field = value
+            if (this::pdfViewAdapter.isInitialized) {
+                pdfViewAdapter.selectionListener = value
+            }
+        }
+
+    var annotations: List<PdfAnnotation> = emptyList()
+        set(value) {
+            field = value
+            if (this::pdfViewAdapter.isInitialized) {
+                pdfViewAdapter.annotations = value
+                // We just let the next pass update them or trigger a refresh
+                recyclerView.invalidateItemDecorations() // force redraw maybe?
+            }
+        }
+
     //region Public APIs
     fun isZoomedIn(): Boolean = this::recyclerView.isInitialized && recyclerView.isZoomedIn()
     fun getZoomScale(): Float = if (this::recyclerView.isInitialized) recyclerView.getZoomScale() else 1f
@@ -125,6 +146,7 @@ class PdfRendererView @JvmOverloads constructor(
         cacheIdentifierOverride: String?
     ) {
         this.cacheStrategy = cacheStrategy
+        this.pdfFile = file
         val cacheIdentifier = cacheIdentifierOverride ?: CacheHelper.getCacheKey(file.absolutePath)
 
         // Notify loading started
@@ -214,7 +236,9 @@ class PdfRendererView @JvmOverloads constructor(
             pdfRendererCore,
             this,
             pageMargin,
-            enableLoadingForPages
+            enableLoadingForPages,
+            selectionListener,
+            annotations
         )
 
         recyclerView.apply {

@@ -1,0 +1,51 @@
+--- app/src/main/java/com/rajat/pdfviewer/PdfViewAdapter.kt
++++ app/src/main/java/com/rajat/pdfviewer/PdfViewAdapter.kt
+@@ -14,2 +14,5 @@
+ import com.rajat.pdfviewer.util.CommonUtils
++import com.linkecosystem.linkviewer.data.model.PdfAnnotation
++import com.linkecosystem.linkviewer.ui.reader.PdfSelectionView
++import com.linkecosystem.linkviewer.utils.PdfTextExtractor
+ import kotlinx.coroutines.Dispatchers
+@@ -28,3 +31,5 @@
+     private val parentView: PdfRendererView,
+-    private val pageSpacing: Rect,
+-    private val enableLoadingForPages: Boolean
++    private val pageSpacing: Rect,
++    private val enableLoadingForPages: Boolean,
++    var selectionListener: PdfSelectionView.Listener? = null,
++    var annotations: List<PdfAnnotation> = emptyList()
+ ) : RecyclerView.Adapter<PdfViewAdapter.PdfPageViewHolder>() {
+@@ -37,2 +42,9 @@
+ 
++    override fun onBindViewHolder(holder: PdfPageViewHolder, position: Int, payloads: List<Any>) {
++        if (payloads.contains("annotations")) {
++            holder.updateAnnotations()
++        } else {
++            super.onBindViewHolder(holder, position, payloads)
++        }
++    }
++
+     override fun onBindViewHolder(holder: PdfPageViewHolder, position: Int) {
+@@ -73,2 +85,5 @@
+             bindGeneration++
++            
++            itemBinding.selectionView.listener = selectionListener
++            updateAnnotations()
+ 
+             scope = MainScope()
+@@ -95,2 +110,6 @@
+ 
++                val textData = withContext(Dispatchers.IO) {
++                    PdfTextExtractor.getPageTextData(renderer.file, position)
++                }
++                itemBinding.selectionView.pageTextData = textData
++
+                 if (cached != null && currentBoundPage == position && applyCachedBitmap(cached, displayWidth)) {
+@@ -111,2 +130,7 @@
+ 
++        fun updateAnnotations() {
++            val pageAnnos = annotations.filter { it.pageNumber == currentBoundPage }
++            itemBinding.selectionView.annotations = pageAnnos
++        }
++
+         private fun renderAndApplyBitmap(page: Int, width: Int, height: Int) {

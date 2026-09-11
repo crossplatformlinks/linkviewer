@@ -74,6 +74,10 @@ class ReaderViewModel(
         repository.observeBookmarksForDocument(doc.id)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val annotations: StateFlow<List<com.linkecosystem.linkviewer.data.model.PdfAnnotation>> = documentFlow.flatMapLatest { doc ->
+        repository.observeAnnotationsForDocument(doc.id)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val effectiveSettings: StateFlow<EffectiveSettings> = combine(
         appSettings.settings,
         fileSettingsFlow
@@ -213,6 +217,32 @@ class ReaderViewModel(
 
     fun search(query: String): List<PdfTextIndex.Match> =
         textIndex?.search(query) ?: emptyList()
+
+    fun addAnnotation(page: Int, type: String, color: Int, rectsJson: String) {
+        val id = _document.value?.id ?: return
+        viewModelScope.launch {
+            val anno = com.linkecosystem.linkviewer.data.model.PdfAnnotation(
+                documentId = id,
+                pageNumber = page,
+                type = type,
+                color = color,
+                rectsJson = rectsJson
+            )
+            repository.addAnnotation(anno)
+        }
+    }
+
+    fun removeAnnotation(id: Long) {
+        viewModelScope.launch {
+            repository.removeAnnotation(id)
+        }
+    }
+
+    fun updateAnnotation(anno: com.linkecosystem.linkviewer.data.model.PdfAnnotation) {
+        viewModelScope.launch {
+            repository.updateAnnotation(anno)
+        }
+    }
         
     fun getContents(): List<com.linkecosystem.linkviewer.utils.PdfContentsExtractor.OutlineEntry> {
         return _outline.value

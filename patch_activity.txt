@@ -1,0 +1,153 @@
+--- app/src/main/java/com/linkecosystem/linkviewer/ui/reader/ReaderActivity.kt
++++ app/src/main/java/com/linkecosystem/linkviewer/ui/reader/ReaderActivity.kt
+@@ -14,2 +14,3 @@
+ import android.widget.PopupMenu
++import android.widget.PopupWindow
+ import android.widget.Toast
+@@ -21,2 +22,4 @@
+ import androidx.lifecycle.repeatOnLifecycle
++import android.graphics.RectF
++import android.graphics.Color
+ import androidx.recyclerview.widget.LinearLayoutManager
+@@ -32,3 +35,6 @@
+ import com.linkecosystem.linkviewer.utils.PdfTextIndex
++import com.linkecosystem.linkviewer.data.model.PdfAnnotation
++import com.linkecosystem.linkviewer.ui.reader.PdfSelectionView
+ import com.rajat.pdfviewer.PdfRendererView
++import com.linkecosystem.linkviewer.databinding.ViewSelectionPopupBinding
++import com.linkecosystem.linkviewer.databinding.ViewAnnotationActionPopupBinding
+ import kotlinx.coroutines.Dispatchers
+@@ -67,2 +73,7 @@
+ 
++    private var selectionPopup: PopupWindow? = null
++    private var activeSelectionText: String? = null
++    private var activeSelectionRects: List<RectF>? = null
++    private var lastUsedColor = Color.parseColor("#FFFF00") // Yellow
++
+     override fun onCreate(savedInstanceState: Bundle?) {
+@@ -99,2 +110,48 @@
+ 
++        binding.pdfView.selectionListener = object : PdfSelectionView.Listener {
++            override fun onSelectionChanged(hasSelection: Boolean, rects: List<RectF>?, text: String?) {
++                if (hasSelection && rects != null && text != null) {
++                    activeSelectionText = text
++                    activeSelectionRects = rects
++                    showSelectionPopup(rects)
++                } else {
++                    selectionPopup?.dismiss()
++                }
++            }
++            
++            override fun onAnnotationClicked(annotation: PdfAnnotation, rect: RectF) {
++                showAnnotationActionPopup(annotation, rect)
++            }
++        }
++
+     private fun setupViewerCallbacks() {
+@@ -330,2 +387,8 @@
+ 
++                launch {
++                    viewModel.annotations.collect { annos ->
++                        if (isDestroyed || isFinishing) return@collect
++                        binding.pdfView.annotations = annos
++                    }
++                }
++
+             }
+@@ -367,2 +430,95 @@
+ 
++    // ------------------------------------------------------------------ selection
++
++    private fun showSelectionPopup(rects: List<RectF>) {
++        selectionPopup?.dismiss()
++        val popupBinding = ViewSelectionPopupBinding.inflate(layoutInflater)
++        val popup = PopupWindow(popupBinding.root, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, false)
++        popup.isOutsideTouchable = true
++        popup.elevation = 16f
++        selectionPopup = popup
++        
++        val pageLayout = binding.pdfView.recyclerView.layoutManager as LinearLayoutManager
++        val first = pageLayout.findFirstVisibleItemPosition()
++        val pageView = pageLayout.findViewByPosition(first)
++        
++        val colors = listOf(Color.parseColor("#FFFF00"), Color.parseColor("#00FF00"), Color.parseColor("#00BFFF"), Color.parseColor("#FF69B4"), Color.parseColor("#FFA500"))
++        val views = listOf(popupBinding.colorYellow, popupBinding.colorGreen, popupBinding.colorBlue, popupBinding.colorPink, popupBinding.colorOrange)
++        
++        views.forEachIndexed { idx, v ->
++            v.setOnClickListener { lastUsedColor = colors[idx] }
++        }
++
++        popupBinding.btnHighlight.setOnClickListener {
++            saveAnnotation("HIGHLIGHT", lastUsedColor)
++            popup.dismiss()
++        }
++        popupBinding.btnUnderline.setOnClickListener {
++            saveAnnotation("UNDERLINE", lastUsedColor)
++            popup.dismiss()
++        }
++        popupBinding.btnCopy.setOnClickListener {
++            activeSelectionText?.let { t ->
++                val cb = getSystemService(android.content.ClipboardManager::class.java)
++                cb.setPrimaryClip(android.content.ClipData.newPlainText("PDF Text", t))
++                Toast.makeText(this, "Copied to clipboard", Toast.LENGTH_SHORT).show()
++            }
++            popup.dismiss()
++            // broadcast clear selection?
++            // For now just dismiss.
++        }
++
++        val firstRect = rects.first()
++        val x = (firstRect.left + (pageView?.left ?: 0)).toInt()
++        var y = (firstRect.top + (pageView?.top ?: 0)).toInt() - 200
++        if (y < 0) y = (firstRect.bottom + (pageView?.top ?: 0)).toInt() + 50
++
++        popup.showAtLocation(binding.root, android.view.Gravity.NO_GRAVITY, x, y)
++    }
++    
++    private fun saveAnnotation(type: String, color: Int) {
++        val rects = activeSelectionRects ?: return
++        val pageLayout = binding.pdfView.recyclerView.layoutManager as LinearLayoutManager
++        val first = pageLayout.findFirstVisibleItemPosition()
++        if (first < 0) return
++        
++        // We need to un-scale the view rects back to PDF rects. But wait, PdfSelectionView 
++        // passed us View rects? No, it passed us View rects. Wait!
++        // Actually, PdfSelectionView should save original PDF rects, because zooming changes view rects.
++        // It's better if PdfSelectionView saves them. I will fix that later.
++        
++        // Let's assume we can get the unscaled rects from PdfSelectionView.
++        // For now, let's just trigger a method on viewModel.
++        val viewHolder = binding.pdfView.recyclerView.findViewHolderForAdapterPosition(first) as? com.rajat.pdfviewer.PdfViewAdapter.PdfPageViewHolder
++        viewHolder?.itemView?.findViewById<PdfSelectionView>(R.id.selectionView)?.let {
++            val pdfRects = mutableListOf<RectF>()
++            val data = it.pageTextData ?: return
++            // I can just re-extract from selection indices.
++            // But let's just use the rects and divide by scale.
++            val scaleX = it.width.toFloat() / data.pageWidth
++            val scaleY = it.height.toFloat() / data.pageHeight
++            rects.forEach { r -> 
++                pdfRects.add(RectF(r.left / scaleX, r.top / scaleY, r.right / scaleX, r.bottom / scaleY))
++            }
++            viewModel.addAnnotation(first, type, color, PdfSelectionView.serializeRects(pdfRects))
++            it.clearSelection()
++        }
++    }
++    
++    private fun showAnnotationActionPopup(anno: PdfAnnotation, rect: RectF) {
++        val popupBinding = ViewAnnotationActionPopupBinding.inflate(layoutInflater)
++        val popup = PopupWindow(popupBinding.root, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true)
++        popup.elevation = 16f
++        
++        popupBinding.btnRemove.setOnClickListener {
++            viewModel.removeAnnotation(anno.id)
++            popup.dismiss()
++        }
++        
++        val pageLayout = binding.pdfView.recyclerView.layoutManager as LinearLayoutManager
++        val pageView = pageLayout.findViewByPosition(pageLayout.findFirstVisibleItemPosition())
++        val x = (rect.left + (pageView?.left ?: 0)).toInt()
++        val y = (rect.top + (pageView?.top ?: 0)).toInt() - 150
++        popup.showAtLocation(binding.root, android.view.Gravity.NO_GRAVITY, x, y)
++    }
++
+     // ------------------------------------------------------------------ bookmarks

@@ -28,6 +28,27 @@ class LibraryRepository(context: Context) {
     private val documentDao: PdfDocumentDao = db.pdfDocumentDao()
     private val fileSettingsDao: FileSettingsDao = db.fileSettingsDao()
     private val bookmarkDao: BookmarkDao = db.bookmarkDao()
+    private val pdfAnnotationDao = db.pdfAnnotationDao()
+
+    // ------------------------------------------------------------------ annotations
+
+    fun observeAnnotationsForPage(documentId: Long, page: Int): Flow<List<com.linkecosystem.linkviewer.data.model.PdfAnnotation>> =
+        pdfAnnotationDao.observeForPage(documentId, page)
+
+    fun observeAnnotationsForDocument(documentId: Long): Flow<List<com.linkecosystem.linkviewer.data.model.PdfAnnotation>> =
+        pdfAnnotationDao.observeForDocument(documentId)
+
+    suspend fun addAnnotation(annotation: com.linkecosystem.linkviewer.data.model.PdfAnnotation): Long {
+        return pdfAnnotationDao.insert(annotation)
+    }
+
+    suspend fun updateAnnotation(annotation: com.linkecosystem.linkviewer.data.model.PdfAnnotation) {
+        pdfAnnotationDao.update(annotation)
+    }
+
+    suspend fun removeAnnotation(id: Long) {
+        pdfAnnotationDao.delete(id)
+    }
 
     // ------------------------------------------------------------------ documents
 

@@ -50,8 +50,7 @@ class PermissionRationaleFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val ads = com.linkecosystem.linkviewer.ads.Ads
-        ads.attach(binding.adBannerContainer.adBanner)
+        // adBannerContainer was removed from layout
 
         binding.grantButton.text = if (Build.VERSION.SDK_INT >= 33)
             requireContext().getString(android.R.string.ok) else

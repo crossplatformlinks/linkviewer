@@ -12,6 +12,9 @@ import android.view.animation.LinearInterpolator
 import androidx.recyclerview.widget.RecyclerView
 import com.linkecosystem.linkviewer.databinding.ListItemPdfPageBinding
 import com.rajat.pdfviewer.util.CommonUtils
+import com.linkecosystem.linkviewer.data.model.PdfAnnotation
+import com.linkecosystem.linkviewer.ui.reader.PdfSelectionView
+import com.linkecosystem.linkviewer.utils.PdfTextExtractor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.Runnable
@@ -25,7 +28,9 @@ internal class PdfViewAdapter(
     private val renderer: PdfRendererCore,
     private val parentView: PdfRendererView,
     private val pageSpacing: Rect,
-    private val enableLoadingForPages: Boolean
+    private val enableLoadingForPages: Boolean,
+    var selectionListener: PdfSelectionView.Listener? = null,
+    var annotations: List<PdfAnnotation> = emptyList()
 ) : RecyclerView.Adapter<PdfViewAdapter.PdfPageViewHolder>() {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PdfPageViewHolder =
@@ -86,7 +91,15 @@ internal class PdfViewAdapter(
             itemBinding.pageLoadingLayout.pdfViewPageLoadingProgress.visibility =
                 if (enableLoadingForPages) View.VISIBLE else View.GONE
 
+            itemBinding.selectionView.listener = selectionListener
+            updateAnnotations()
+
             scope.launch {
+                val textData = withContext(Dispatchers.IO) {
+                    parentView.pdfFile?.let { PdfTextExtractor.getPageTextData(it, position) }
+                }
+                itemBinding.selectionView.pageTextData = textData
+
                 val cached = withContext(Dispatchers.IO) {
                     renderer.getBitmapFromCache(position)
                 }
@@ -107,6 +120,11 @@ internal class PdfViewAdapter(
             }
 
             startPersistentFallbackRender(position)
+        }
+        
+        fun updateAnnotations() {
+            val pageAnnos = annotations.filter { it.pageNumber == currentBoundPage }
+            itemBinding.selectionView.annotations = pageAnnos
         }
 
         private fun renderAndApplyBitmap(page: Int, width: Int, height: Int) {

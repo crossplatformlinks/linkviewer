@@ -38,6 +38,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
+import android.widget.PopupWindow
+import android.graphics.RectF
+import android.graphics.Color
+import com.linkecosystem.linkviewer.data.model.PdfAnnotation
+import com.linkecosystem.linkviewer.ui.reader.PdfSelectionView
+import com.linkecosystem.linkviewer.databinding.ViewSelectionPopupBinding
+import com.linkecosystem.linkviewer.databinding.ViewAnnotationActionPopupBinding
 
 /**
  * Continuous-scroll PDF reader with auto-hiding chrome, page slider, in-document
@@ -64,6 +71,11 @@ class ReaderActivity : AppCompatActivity() {
     private var revealListenerAttached = false
     private var activeSearchDialog: androidx.appcompat.app.AlertDialog? = null
     private var activeSearchBinding: DialogSearchBinding? = null
+
+    private var selectionPopup: PopupWindow? = null
+    private var activeSelectionText: String? = null
+    private var activeSelectionRects: List<RectF>? = null
+    private var lastUsedColor = Color.parseColor("#FFFF00") // Yellow
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -120,6 +132,22 @@ class ReaderActivity : AppCompatActivity() {
 
             override fun onPageChanged(page: Int, total: Int) {
                 runOnUiThread { handlePageChanged(page, total) }
+            }
+        }
+
+        binding.pdfView.selectionListener = object : PdfSelectionView.Listener {
+            override fun onSelectionChanged(hasSelection: Boolean, rects: List<RectF>?, text: String?) {
+                if (hasSelection && rects != null && text != null) {
+                    activeSelectionText = text
+                    activeSelectionRects = rects
+                    showSelectionPopup(rects)
+                } else {
+                    selectionPopup?.dismiss()
+                }
+            }
+            
+            override fun onAnnotationClicked(annotation: PdfAnnotation, rect: RectF) {
+                showAnnotationActionPopup(annotation, rect)
             }
         }
     }
@@ -327,6 +355,12 @@ class ReaderActivity : AppCompatActivity() {
                         }
                     }
                 }
+                launch {
+                    viewModel.annotations.collect { annos ->
+                        if (isDestroyed || isFinishing) return@collect
+                        binding.pdfView.annotations = annos
+                    }
+                }
 
             }
         }
@@ -456,6 +490,114 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     // ------------------------------------------------------------------ overflow / sheets
+
+    private fun showSelectionPopup(rects: List<RectF>) {
+        selectionPopup?.dismiss()
+        val popupBinding = ViewSelectionPopupBinding.inflate(layoutInflater)
+        val popup = PopupWindow(popupBinding.root, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, false)
+        popup.isOutsideTouchable = true
+        popup.elevation = 16f
+        selectionPopup = popup
+        
+        val pageLayout = binding.pdfView.recyclerView.layoutManager as LinearLayoutManager
+        val first = pageLayout.findFirstVisibleItemPosition()
+        val pageView = pageLayout.findViewByPosition(first)
+        
+        val colors = listOf(Color.parseColor("#FFFF00"), Color.parseColor("#00FF00"), Color.parseColor("#00BFFF"), Color.parseColor("#FF69B4"), Color.parseColor("#FFA500"))
+        val views = listOf(popupBinding.colorYellow, popupBinding.colorGreen, popupBinding.colorBlue, popupBinding.colorPink, popupBinding.colorOrange)
+        
+        views.forEachIndexed { idx, v ->
+            v.setOnClickListener { lastUsedColor = colors[idx] }
+        }
+
+        popupBinding.btnHighlight.setOnClickListener {
+            saveAnnotation("HIGHLIGHT", lastUsedColor)
+            popup.dismiss()
+        }
+        popupBinding.btnUnderline.setOnClickListener {
+            saveAnnotation("UNDERLINE", lastUsedColor)
+            popup.dismiss()
+        }
+        popupBinding.btnCopy.setOnClickListener {
+            activeSelectionText?.let { t ->
+                val cb = getSystemService(android.content.ClipboardManager::class.java)
+                cb.setPrimaryClip(android.content.ClipData.newPlainText("PDF Text", t))
+                android.widget.Toast.makeText(this, "Copied to clipboard", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            popup.dismiss()
+        }
+
+        val firstRect = rects.first()
+        val x = (firstRect.left + (pageView?.left ?: 0)).toInt()
+        var y = (firstRect.top + (pageView?.top ?: 0)).toInt() - 200
+        if (y < 0) y = (firstRect.bottom + (pageView?.top ?: 0)).toInt() + 50
+
+        popup.showAtLocation(binding.root, android.view.Gravity.NO_GRAVITY, x, y)
+    }
+    
+    private fun saveAnnotation(type: String, color: Int) {
+        val rects = activeSelectionRects ?: return
+        val pageLayout = binding.pdfView.recyclerView.layoutManager as LinearLayoutManager
+        val first = pageLayout.findFirstVisibleItemPosition()
+        val last = pageLayout.findLastVisibleItemPosition()
+        if (first < 0) return
+        
+        // Find which page the selection is from
+        var targetHolder: com.rajat.pdfviewer.PdfViewAdapter.PdfPageViewHolder? = null
+        var targetSelectionView: PdfSelectionView? = null
+        
+        for (i in first..last) {
+            val holder = binding.pdfView.recyclerView.findViewHolderForAdapterPosition(i) as? com.rajat.pdfviewer.PdfViewAdapter.PdfPageViewHolder
+            val sv = holder?.itemView?.findViewById<PdfSelectionView>(R.id.selectionView)
+            if (sv != null && sv.hasSelection()) {
+                targetHolder = holder
+                targetSelectionView = sv
+                break
+            }
+        }
+        
+        targetSelectionView?.let {
+            val pdfRects = mutableListOf<RectF>()
+            val data = it.pageTextData ?: return
+            val scaleX = it.width.toFloat() / data.pageWidth
+            val scaleY = it.height.toFloat() / data.pageHeight
+            rects.forEach { r -> 
+                pdfRects.add(RectF(r.left / scaleX, r.top / scaleY, r.right / scaleX, r.bottom / scaleY))
+            }
+            // Add via viewModel
+            val page = binding.pdfView.recyclerView.getChildAdapterPosition(it.parent as android.view.View)
+            viewModel.addAnnotation(page, type, color, PdfSelectionView.serializeRects(pdfRects))
+            it.clearSelection()
+        }
+    }
+    
+    private fun showAnnotationActionPopup(anno: PdfAnnotation, rect: RectF) {
+        val popupBinding = ViewAnnotationActionPopupBinding.inflate(layoutInflater)
+        val popup = PopupWindow(popupBinding.root, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        popup.elevation = 16f
+        
+        popupBinding.btnRemove.setOnClickListener {
+            viewModel.removeAnnotation(anno.id)
+            popup.dismiss()
+        }
+        
+        // TODO: change color
+        popupBinding.btnChangeColor.setOnClickListener {
+            // cycle through colors
+            val colors = listOf(Color.parseColor("#FFFF00"), Color.parseColor("#00FF00"), Color.parseColor("#00BFFF"), Color.parseColor("#FF69B4"), Color.parseColor("#FFA500"))
+            var nextIndex = (colors.indexOf(anno.color) + 1) % colors.size
+            if (nextIndex < 0) nextIndex = 0
+            val updated = anno.copy(color = colors[nextIndex])
+            viewModel.updateAnnotation(updated)
+            popup.dismiss()
+        }
+        
+        val pageLayout = binding.pdfView.recyclerView.layoutManager as LinearLayoutManager
+        val pageView = pageLayout.findViewByPosition(pageLayout.findFirstVisibleItemPosition())
+        val x = (rect.left + (pageView?.left ?: 0)).toInt()
+        val y = (rect.top + (pageView?.top ?: 0)).toInt() - 150
+        popup.showAtLocation(binding.root, android.view.Gravity.NO_GRAVITY, x, y)
+    }
 
     private fun showPopupMenu(anchor: View) {
         val popup = PopupMenu(this, anchor)

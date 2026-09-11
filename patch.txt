@@ -1,0 +1,34 @@
+--- app/src/main/java/com/rajat/pdfviewer/PdfRendererView.kt
++++ app/src/main/java/com/rajat/pdfviewer/PdfRendererView.kt
+@@ -88,2 +88,20 @@
+ 
++    var selectionListener: PdfSelectionView.Listener? = null
++        set(value) {
++            field = value
++            if (this::pdfViewAdapter.isInitialized) {
++                pdfViewAdapter.selectionListener = value
++            }
++        }
++
++    var annotations: List<PdfAnnotation> = emptyList()
++        set(value) {
++            field = value
++            if (this::pdfViewAdapter.isInitialized) {
++                pdfViewAdapter.annotations = value
++                // We just let the next pass update them or trigger a refresh
++                recyclerView.invalidateItemDecorations() // force redraw maybe?
++            }
++        }
++
+     //region Public APIs
+@@ -216,7 +234,9 @@
+             pdfRendererCore,
+             this,
+             pageMargin,
+-            enableLoadingForPages
++            enableLoadingForPages,
++            selectionListener,
++            annotations
+         )
+ 
+         recyclerView.apply {

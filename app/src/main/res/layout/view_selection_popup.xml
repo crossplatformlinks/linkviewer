@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/bg_elevated_md"
+    android:padding="8dp"
+    android:elevation="8dp">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center">
+
+        <Button
+            android:id="@+id/btn_highlight"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Highlight" />
+
+        <Button
+            android:id="@+id/btn_underline"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="Underline" />
+
+        <Button
+            android:id="@+id/btn_copy"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="Copy" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="8dp"
+        android:gravity="center">
+
+        <!-- Swatches -->
+        <View android:id="@+id/color_yellow" android:layout_width="24dp" android:layout_height="24dp" android:background="#FFFF00" android:layout_margin="4dp"/>
+        <View android:id="@+id/color_green" android:layout_width="24dp" android:layout_height="24dp" android:background="#00FF00" android:layout_margin="4dp"/>
+        <View android:id="@+id/color_blue" android:layout_width="24dp" android:layout_height="24dp" android:background="#00BFFF" android:layout_margin="4dp"/>
+        <View android:id="@+id/color_pink" android:layout_width="24dp" android:layout_height="24dp" android:background="#FF69B4" android:layout_margin="4dp"/>
+        <View android:id="@+id/color_orange" android:layout_width="24dp" android:layout_height="24dp" android:background="#FFA500" android:layout_margin="4dp"/>
+    </LinearLayout>
+</LinearLayout>

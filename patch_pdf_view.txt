@@ -1,0 +1,10 @@
+--- app/src/main/java/com/rajat/pdfviewer/PdfRendererView.kt
++++ app/src/main/java/com/rajat/pdfviewer/PdfRendererView.kt
+@@ -48,2 +48,3 @@
+     // region Core rendering
++    var pdfFile: File? = null
+     private lateinit var pdfRendererCore: PdfRendererCore
+@@ -128,2 +129,3 @@
+         this.cacheStrategy = cacheStrategy
++        this.pdfFile = file
+         val cacheIdentifier = cacheIdentifierOverride ?: CacheHelper.getCacheKey(file.absolutePath)
