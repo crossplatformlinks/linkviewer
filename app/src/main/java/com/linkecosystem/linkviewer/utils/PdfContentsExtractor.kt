@@ -5,7 +5,6 @@ import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOut
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import java.io.File
-import java.util.IdentityHashMap
 
 object PdfContentsExtractor {
 
@@ -48,28 +47,23 @@ object PdfContentsExtractor {
             PDDocument.load(file).use { doc ->
                 val outline = doc.documentCatalog.documentOutline
                 if (outline != null && outline.firstChild != null) {
-                    val pageMap = IdentityHashMap<com.tom_roush.pdfbox.cos.COSDictionary, Int>()
-                    for ((i, page) in doc.pages.withIndex()) {
-                        pageMap[page.cosObject] = i
-                    }
-                    processOutline(outline.firstChild, 0, doc, pageMap, results)
+                    processOutline(outline.firstChild, 0, doc, results)
                 }
                 
                 if (results.isEmpty()) {
                     results.addAll(extractHeuristic(doc))
                 }
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (t: Throwable) {
+            t.printStackTrace()
         }
         return results
     }
 
     private fun processOutline(
-        item: PDOutlineItem?, 
-        level: Int, 
-        doc: PDDocument, 
-        pageMap: IdentityHashMap<com.tom_roush.pdfbox.cos.COSDictionary, Int>,
+        item: PDOutlineItem?,
+        level: Int,
+        doc: PDDocument,
         results: MutableList<OutlineEntry>
     ) {
         var current = item
@@ -78,17 +72,17 @@ object PdfContentsExtractor {
             try {
                 val page = current.findDestinationPage(doc)
                 if (page != null) {
-                    pageIndex = pageMap[page.cosObject] ?: -1
+                    pageIndex = doc.pages.indexOf(page)
                 }
-            } catch (e: Exception) {
+            } catch (t: Throwable) {
                 // Ignore page resolution errors
             }
             if (pageIndex >= 0) {
                 results.add(OutlineEntry(current.title ?: "Untitled", pageIndex, level))
             }
-            
+
             if (current.firstChild != null) {
-                processOutline(current.firstChild, level + 1, doc, pageMap, results)
+                processOutline(current.firstChild, level + 1, doc, results)
             }
             current = current.nextSibling
         }
@@ -99,16 +93,16 @@ object PdfContentsExtractor {
         try {
             val stripper = object : PDFTextStripper() {
                 var currentPageIdx = 0
-                
+
                 override fun writeString(text: String?, textPositions: MutableList<TextPosition>?) {
                     super.writeString(text, textPositions)
                     if (text != null && textPositions != null && textPositions.isNotEmpty()) {
                         val size = textPositions.maxOfOrNull { it.fontSizeInPt } ?: 0f
-                        val isBoldText = textPositions.any { 
+                        val isBoldText = textPositions.any {
                             val name = it.font.name.lowercase()
                             name.contains("bold") || name.contains("heavy") || name.contains("black")
                         }
-                        
+
                         // Loosen the heuristic: larger font size or bold
                         if ((size > 12f || isBoldText) && text.trim().length in 3..100) {
                             if (!results.any { it.page == currentPageIdx && it.title == text.trim() }) {
@@ -117,17 +111,17 @@ object PdfContentsExtractor {
                         }
                     }
                 }
-                
+
                 override fun startPage(page: com.tom_roush.pdfbox.pdmodel.PDPage?) {
                     super.startPage(page)
                     currentPageIdx = this.currentPageNo - 1
                 }
             }
-            // Scan more pages since we cache this asynchronously
-            stripper.endPage = 200.coerceAtMost(doc.numberOfPages)
+            // Cap at 50 pages for heuristic to reduce memory pressure
+            stripper.endPage = 50.coerceAtMost(doc.numberOfPages)
             stripper.getText(doc)
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (t: Throwable) {
+            t.printStackTrace()
         }
         return results
     }

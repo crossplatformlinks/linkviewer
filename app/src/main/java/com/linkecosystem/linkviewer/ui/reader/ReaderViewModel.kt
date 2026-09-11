@@ -126,15 +126,21 @@ class ReaderViewModel(
             if (cache != null) {
                 textIndex = PdfTextIndex(cache)
                 viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                    val settings = repository.getFileSettings(doc.id)
-                    val outlineStr = settings?.outlineCache
-                    if (outlineStr != null) {
-                        _outline.value = com.linkecosystem.linkviewer.utils.PdfContentsExtractor.deserialize(outlineStr)
-                    } else {
-                        val extracted = com.linkecosystem.linkviewer.utils.PdfContentsExtractor.extract(cache)
-                        _outline.value = extracted
-                        val serialized = com.linkecosystem.linkviewer.utils.PdfContentsExtractor.serialize(extracted)
-                        updateFileSettings { it.copy(outlineCache = serialized) }
+                    try {
+                        val settings = repository.getFileSettings(doc.id)
+                        val outlineStr = settings?.outlineCache
+                        if (!outlineStr.isNullOrEmpty()) {
+                            _outline.value = com.linkecosystem.linkviewer.utils.PdfContentsExtractor.deserialize(outlineStr)
+                        } else {
+                            val extracted = com.linkecosystem.linkviewer.utils.PdfContentsExtractor.extract(cache)
+                            _outline.value = extracted
+                            if (extracted.isNotEmpty()) {
+                                val serialized = com.linkecosystem.linkviewer.utils.PdfContentsExtractor.serialize(extracted)
+                                updateFileSettings { it.copy(outlineCache = serialized) }
+                            }
+                        }
+                    } catch (t: Throwable) {
+                        com.linkecosystem.linkviewer.utils.AppLogger.e("Outline extraction failed", t)
                     }
                 }
             }
