@@ -374,7 +374,7 @@ internal class PdfViewAdapter(
         }
 
         private fun renderWidthFor(displayWidth: Int): Int =
-            (displayWidth.toFloat() * CommonUtils.RENDER_SCALE * parentView.getZoomScale()).toInt().coerceAtLeast(displayWidth).coerceAtMost(displayWidth * 4)
+            (displayWidth.toFloat() * CommonUtils.RENDER_SCALE * parentView.getZoomScale()).toInt().coerceAtLeast(displayWidth).coerceAtMost((displayWidth * 3.0f).toInt())
 
         private fun renderHeightFor(renderWidth: Int, displayWidth: Int, displayHeight: Int): Int =
             (renderWidth.toFloat() * displayHeight / displayWidth).toInt().coerceAtLeast(1)

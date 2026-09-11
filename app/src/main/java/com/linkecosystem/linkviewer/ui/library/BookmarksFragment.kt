@@ -11,7 +11,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.linkecosystem.linkviewer.ads.Ads
 import com.linkecosystem.linkviewer.databinding.FragmentBookmarksBinding
 import com.linkecosystem.linkviewer.ui.reader.ReaderActivity
 import kotlinx.coroutines.launch

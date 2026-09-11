@@ -11,7 +11,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.linkecosystem.linkviewer.ads.Ads
 import com.linkecosystem.linkviewer.data.model.LibraryView
 import com.linkecosystem.linkviewer.databinding.FragmentRecentBinding
 import com.linkecosystem.linkviewer.ui.reader.ReaderActivity

@@ -377,15 +377,7 @@
 
         </LinearLayout>
 
-        <!-- Ad banner -->
-        <include
-            android:id="@+id/ad_banner_container"
-            layout="@layout/view_ad_banner"
-            android:layout_width="0dp"
-            android:layout_height="@dimen/banner_height"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent" />
+
 
         <!-- Resize handle — bottom-right corner, above ad banner -->
         <View

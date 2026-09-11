@@ -19,7 +19,6 @@ import androidx.navigation.fragment.findNavController
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.linkecosystem.linkviewer.BuildConfig
 import com.linkecosystem.linkviewer.R
-import com.linkecosystem.linkviewer.ads.Ads
 import com.linkecosystem.linkviewer.data.model.ColorMode
 import com.linkecosystem.linkviewer.data.model.LibraryView
 import com.linkecosystem.linkviewer.data.model.ReadingMode

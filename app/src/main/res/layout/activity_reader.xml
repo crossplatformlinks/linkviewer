@@ -32,7 +32,7 @@
         android:id="@+id/reader_toolbar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_elevated_md" android:elevation="4dp" android:clipToOutline="true"
+        android:background="@drawable/bg_reader_toolbar" android:elevation="4dp" android:clipToOutline="true"
         android:orientation="horizontal"
         android:paddingStart="@dimen/spacing_xs"
         android:paddingEnd="@dimen/spacing_xs"
