@@ -41,5 +41,8 @@ data class FileSettings(
 
     /** @see ColorMode — null means follow global. */
     @ColumnInfo(name = "color_mode_override")
-    val colorModeOverride: Int? = null
+    val colorModeOverride: Int? = null,
+
+    @ColumnInfo(name = "outline_cache")
+    val outlineCache: String? = null
 )

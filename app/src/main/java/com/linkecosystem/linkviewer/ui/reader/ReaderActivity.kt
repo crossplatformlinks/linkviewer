@@ -250,17 +250,25 @@ class ReaderActivity : AppCompatActivity() {
         }
     }
 
+    private var gestureDetector: android.view.GestureDetector? = null
+
     private fun attachCanvasRevealListener() {
         if (revealListenerAttached) return
         revealListenerAttached = true
-        binding.pdfView.recyclerView.setOnTouchListener { _, event ->
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+        
+        gestureDetector = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 if (immersiveMode) {
                     toggleImmersiveMode()
                 } else {
                     revealChrome()
                 }
+                return true
             }
+        })
+
+        binding.pdfView.recyclerView.setOnTouchListener { _, event ->
+            gestureDetector?.onTouchEvent(event)
             false
         }
     }
@@ -475,18 +483,16 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun showContentsSheet() {
-        lifecycleScope.launch {
-            val outline = viewModel.extractContents()
-            val sheet = ContentsBottomSheet().apply {
-                configure(outline, currentPage)
-                setListener(object : ContentsBottomSheet.Listener {
-                    override fun onPageClick(page: Int) {
-                        binding.pdfView.jumpToPage(page, smoothScroll = true)
-                    }
-                })
-            }
-            sheet.show(supportFragmentManager, ContentsBottomSheet.TAG)
+        val outline = viewModel.getContents()
+        val sheet = ContentsBottomSheet().apply {
+            configure(outline, currentPage)
+            setListener(object : ContentsBottomSheet.Listener {
+                override fun onPageClick(page: Int) {
+                    binding.pdfView.jumpToPage(page, smoothScroll = true)
+                }
+            })
         }
+        sheet.show(supportFragmentManager, ContentsBottomSheet.TAG)
     }
 
     private fun showFileSettingsSheet() {

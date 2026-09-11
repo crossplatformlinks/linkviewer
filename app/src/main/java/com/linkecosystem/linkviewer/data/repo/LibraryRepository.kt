@@ -122,6 +122,13 @@ class LibraryRepository(context: Context) {
         val existing = documentDao.getByUri(uri.toString())
         if (existing != null) return existing.id
 
+        val fn = filename ?: uri.lastPathSegment ?: "Imported PDF"
+        val sz = size ?: 0L
+        if (sz > 0) {
+            val similar = documentDao.getByFilenameAndSize(fn, sz)
+            if (similar != null) return similar.id
+        }
+
         val now = System.currentTimeMillis()
         val id = documentDao.upsert(
             PdfDocument(

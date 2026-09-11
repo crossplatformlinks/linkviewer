@@ -17,6 +17,9 @@ interface PdfDocumentDao {
     @Query("SELECT * FROM pdf_documents WHERE uri = :uri LIMIT 1")
     suspend fun getByUri(uri: String): PdfDocument?
 
+    @Query("SELECT * FROM pdf_documents WHERE filename = :filename AND file_size = :size LIMIT 1")
+    suspend fun getByFilenameAndSize(filename: String, size: Long): PdfDocument?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(document: PdfDocument): Long
 
