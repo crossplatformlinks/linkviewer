@@ -17,7 +17,7 @@ class PdfSelectionView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     interface Listener {
-        fun onSelectionChanged(hasSelection: Boolean, rects: List<RectF>?, text: String?, isDragging: Boolean)
+        fun onSelectionChanged(hasSelection: Boolean, rects: List<RectF>?, text: String?, isDragging: Boolean, view: PdfSelectionView)
         fun onAnnotationClicked(annotation: PdfAnnotation, rect: RectF)
         fun onPageSingleTapped()
     }
@@ -274,11 +274,11 @@ class PdfSelectionView @JvmOverloads constructor(
 
     private fun notifySelectionChanged(isDragging: Boolean) {
         if (!hasSelection()) {
-            listener?.onSelectionChanged(false, null, null, false)
+            listener?.onSelectionChanged(false, null, null, false, this)
             return
         }
         if (isDragging) {
-            listener?.onSelectionChanged(true, emptyList(), "", true)
+            listener?.onSelectionChanged(true, emptyList(), "", true, this)
             return
         }
         val data = pageTextData ?: return
@@ -304,7 +304,7 @@ class PdfSelectionView @JvmOverloads constructor(
         
         val merged = mergeRects(rawRects)
         val viewRects = merged.map { mapRectToView(it) }
-        listener?.onSelectionChanged(true, viewRects, sb.toString(), isDragging)
+        listener?.onSelectionChanged(true, viewRects, sb.toString(), isDragging, this)
     }
 
     private fun mapRectToView(r: RectF): RectF {

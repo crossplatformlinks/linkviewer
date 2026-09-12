@@ -75,6 +75,7 @@ class ReaderActivity : AppCompatActivity() {
     private var selectionPopup: PopupWindow? = null
     private var activeSelectionText: String? = null
     private var activeSelectionRects: List<RectF>? = null
+    private var activeSelectionView: PdfSelectionView? = null
     private var lastUsedColor = Color.parseColor("#FFFF00") // Yellow
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,6 +114,22 @@ class ReaderActivity : AppCompatActivity() {
                 totalPages = pdf.totalPageCount
                 viewModel.setPageCount(totalPages)
                 attachCanvasRevealListener()
+
+                binding.pdfView.recyclerView.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+                    override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
+                        if (selectionPopup?.isShowing == true) {
+                            updateSelectionPopupPosition()
+                        }
+                    }
+                })
+
+                binding.pdfView.zoomListener = object : com.rajat.pdfviewer.PdfRendererView.ZoomListener {
+                    override fun onZoomChanged(isZoomedIn: Boolean, scale: Float) {
+                        if (selectionPopup?.isShowing == true) {
+                            updateSelectionPopupPosition()
+                        }
+                    }
+                }
             }
 
             override fun onError(error: Throwable) {
@@ -136,12 +153,13 @@ class ReaderActivity : AppCompatActivity() {
         }
 
         binding.pdfView.selectionListener = object : PdfSelectionView.Listener {
-            override fun onSelectionChanged(hasSelection: Boolean, rects: List<RectF>?, text: String?, isDragging: Boolean) {
+            override fun onSelectionChanged(hasSelection: Boolean, rects: List<RectF>?, text: String?, isDragging: Boolean, view: PdfSelectionView) {
                 if (hasSelection && rects != null && text != null) {
                     activeSelectionText = text
                     activeSelectionRects = rects
+                    activeSelectionView = view
                     if (!isDragging) {
-                        showSelectionPopup(rects)
+                        showSelectionPopup(rects, view)
                     } else {
                         selectionPopup?.dismiss()
                     }
@@ -510,7 +528,7 @@ class ReaderActivity : AppCompatActivity() {
         Color.parseColor("#FF9800") to "Orange"
     )
 
-    private fun showSelectionPopup(rects: List<RectF>) {
+    private fun showSelectionPopup(rects: List<RectF>, view: PdfSelectionView) {
         selectionPopup?.dismiss()
         val popupBinding = ViewSelectionPopupBinding.inflate(layoutInflater)
 
@@ -570,10 +588,14 @@ class ReaderActivity : AppCompatActivity() {
             colorMenu.show()
         }
 
-        // --- Position the popup above (or below) the selection ---
-        val pageLayout = binding.pdfView.recyclerView.layoutManager as LinearLayoutManager
-        val first = pageLayout.findFirstVisibleItemPosition()
-        val pageView = pageLayout.findViewByPosition(first)
+        popup.showAtLocation(binding.root, android.view.Gravity.NO_GRAVITY, 0, 0)
+        updateSelectionPopupPosition()
+    }
+
+    private fun updateSelectionPopupPosition() {
+        val popup = selectionPopup ?: return
+        val view = activeSelectionView ?: return
+        val rects = activeSelectionRects ?: return
 
         var minTop = Float.MAX_VALUE
         var maxBottom = 0f
@@ -586,22 +608,27 @@ class ReaderActivity : AppCompatActivity() {
             if (it.right > maxRight) maxRight = it.right
         }
 
-        // Rects are in unscaled view-local space. Apply zoom+pan to get PinchZoomRecyclerView
-        // canvas space, then add the RecyclerView's window position for true screen coords.
         val rv = binding.pdfView.recyclerView
         val zoomScale = rv.getZoomScale()
         val panX = rv.getPanX()
         val panY = rv.getPanY()
 
-        val location = IntArray(2)
-        pageView?.getLocationInWindow(location)
-        val pageX = location[0]
-        val pageY = location[1]
+        val rvLoc = IntArray(2)
+        rv.getLocationInWindow(rvLoc)
 
-        val screenTop    = minTop    * zoomScale + panY + pageY
-        val screenBottom = maxBottom * zoomScale + panY + pageY
-        val screenLeft   = minLeft   * zoomScale + panX + pageX
-        val screenRight  = maxRight  * zoomScale + panX + pageX
+        val viewLoc = IntArray(2)
+        view.getLocationInWindow(viewLoc)
+
+        val viewCanvasX = viewLoc[0] - rvLoc[0]
+        val viewCanvasY = viewLoc[1] - rvLoc[1]
+
+        val screenTop    = (viewCanvasY + minTop) * zoomScale + panY + rvLoc[1]
+        val screenBottom = (viewCanvasY + maxBottom) * zoomScale + panY + rvLoc[1]
+        val screenLeft   = (viewCanvasX + minLeft) * zoomScale + panX + rvLoc[0]
+        val screenRight  = (viewCanvasX + maxRight) * zoomScale + panX + rvLoc[0]
+
+        val popupWidth = popup.contentView.measuredWidth
+        val popupHeight = popup.contentView.measuredHeight
 
         val screenCenterX = (screenLeft + screenRight) / 2f
         var x = (screenCenterX - popupWidth / 2f).toInt()
@@ -611,14 +638,14 @@ class ReaderActivity : AppCompatActivity() {
         if (x + popupWidth > screenWidth - 24) x = screenWidth - popupWidth - 24
 
         val density = resources.displayMetrics.density
-        val cmMargin = (32 * density).toInt() // ~0.5 cm
+        val cmMargin = (32 * density).toInt()
 
         var y = screenTop.toInt() - popupHeight - cmMargin
         if (y < 120) {
             y = screenBottom.toInt() + cmMargin
         }
 
-        popup.showAtLocation(binding.root, android.view.Gravity.NO_GRAVITY, x, y)
+        popup.update(x, y, -1, -1)
     }
     
     private fun saveAnnotation(type: String, color: Int) {
