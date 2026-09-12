@@ -388,6 +388,9 @@ internal class PdfViewAdapter(
             cancelPendingRenderIfNeeded()
             scope.cancel()
             fallbackHandler.removeCallbacksAndMessages(null)
+            // Clear text data so a recycled view doesn't carry stale page data
+            itemBinding.selectionView.clearSelection()
+            itemBinding.selectionView.pageTextData = null
         }
 
         private fun cancelPendingRenderIfNeeded() {

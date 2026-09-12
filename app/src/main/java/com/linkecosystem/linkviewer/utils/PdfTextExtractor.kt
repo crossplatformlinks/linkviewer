@@ -32,11 +32,19 @@ object PdfTextExtractor {
         return synchronized(this) {
             pageCharsCache[cacheKey]?.let { return@synchronized it }
 
+            // Open or reuse the document
             if (currentDocPath != file.absolutePath) {
-                currentDoc?.close()
-                currentDoc = PDDocument.load(file)
-                currentDocPath = file.absolutePath
-                pageCharsCache.clear() // Clear cache when switching documents to save memory
+                try { currentDoc?.close() } catch (_: Exception) {}
+                currentDoc = null
+                currentDocPath = null
+                try {
+                    currentDoc = PDDocument.load(file)
+                    currentDocPath = file.absolutePath
+                    pageCharsCache.clear()
+                } catch (e: Exception) {
+                    AppLogger.e("PdfTextExtractor: failed to open $file", e)
+                    return@synchronized PageTextData(emptyList(), 1f, 1f)
+                }
             }
 
             val doc = currentDoc ?: return@synchronized PageTextData(emptyList(), 1f, 1f)
@@ -75,9 +83,18 @@ object PdfTextExtractor {
                 stripper.getText(doc)
             } catch (e: Exception) {
                 AppLogger.e("PdfTextExtractor page $pageIndex", e)
+                // If extraction failed, try reopening the document on next call
+                // by clearing the current doc reference
+                try { currentDoc?.close() } catch (_: Exception) {}
+                currentDoc = null
+                currentDocPath = null
+                // Return uncached empty result so it can be retried
+                return@synchronized PageTextData(emptyList(), pWidth, pHeight)
             }
 
             val result = PageTextData(chars, pWidth, pHeight)
+            // Only cache results that actually have text content, or pages that
+            // genuinely have no text (identified by successful extraction with 0 chars)
             pageCharsCache[cacheKey] = result
             result
         }
