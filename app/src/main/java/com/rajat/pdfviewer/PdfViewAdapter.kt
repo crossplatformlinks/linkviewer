@@ -91,6 +91,8 @@ internal class PdfViewAdapter(
             itemBinding.pageLoadingLayout.pdfViewPageLoadingProgress.visibility =
                 if (enableLoadingForPages) View.VISIBLE else View.GONE
 
+            itemBinding.selectionView.clearSelection()
+            itemBinding.selectionView.pageTextData = null // Clear stale data from recycled view
             itemBinding.selectionView.listener = selectionListener
             updateAnnotations()
 
@@ -339,6 +341,20 @@ internal class PdfViewAdapter(
             hasTriggeredFallbackRender = false
             scope.cancel()
             scope = MainScope()
+
+            // Always ensure text data is loaded for text selection
+            itemBinding.selectionView.listener = selectionListener
+            updateAnnotations()
+            if (itemBinding.selectionView.pageTextData == null) {
+                scope.launch {
+                    val textData = withContext(Dispatchers.IO) {
+                        parentView.pdfFile?.let { PdfTextExtractor.getPageTextData(it, page) }
+                    }
+                    if (currentBoundPage == page) {
+                        itemBinding.selectionView.pageTextData = textData
+                    }
+                }
+            }
 
             val displayWidth = itemBinding.pageView.width.takeIf { it > 0 }
                 ?: itemView.width.takeIf { it > 0 }
