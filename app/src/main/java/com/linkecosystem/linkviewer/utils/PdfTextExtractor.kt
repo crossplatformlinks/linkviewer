@@ -19,19 +19,30 @@ data class PageTextData(
 )
 
 object PdfTextExtractor {
+    // Key = absolutePath_pageIndex → cached result (immutable once computed)
     private val pageCharsCache = ConcurrentHashMap<String, PageTextData>()
 
-    @Synchronized
+    // Per-file mutex so we open the PDDocument once per file at a time,
+    // but different files don't block each other.
+    private val fileLocks = ConcurrentHashMap<String, Any>()
+
     fun getPageTextData(file: File, pageIndex: Int): PageTextData {
         val cacheKey = "${file.absolutePath}_$pageIndex"
-        return pageCharsCache.getOrPut(cacheKey) {
+        pageCharsCache[cacheKey]?.let { return it }
+
+        // Lock per-file, not globally, to allow parallel loading of different files
+        val lock = fileLocks.getOrPut(file.absolutePath) { Any() }
+        synchronized(lock) {
+            // double-check after acquiring lock
+            pageCharsCache[cacheKey]?.let { return it }
+
             val chars = mutableListOf<PdfChar>()
             var pWidth = 1f
             var pHeight = 1f
             try {
                 PDDocument.load(file).use { doc ->
                     if (doc.numberOfPages == 0 || pageIndex >= doc.numberOfPages) return@use
-                    
+
                     val page = doc.getPage(pageIndex)
                     val mediaBox = page.mediaBox
                     pWidth = mediaBox.width
@@ -41,13 +52,14 @@ object PdfTextExtractor {
                         override fun writeString(text: String, textPositions: List<TextPosition>?) {
                             textPositions?.forEach { pos ->
                                 val x = pos.xDirAdj
-                                val y = pos.yDirAdj - pos.heightDir // TextPosition y is baseline
+                                val y = pos.yDirAdj - pos.heightDir
                                 val w = pos.widthDirAdj
                                 val h = pos.heightDir
-                                if (pos.unicode?.isNotBlank() == true) {
+                                val uni = pos.unicode ?: return@forEach
+                                if (uni.isNotBlank() && w > 0 && h > 0) {
                                     chars.add(
                                         PdfChar(
-                                            unicode = pos.unicode,
+                                            unicode = uni,
                                             bounds = RectF(x, y, x + w, y + h)
                                         )
                                     )
@@ -61,9 +73,20 @@ object PdfTextExtractor {
                     stripper.getText(doc)
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                // Non-fatal: text extraction is best-effort; PDF still renders
+                AppLogger.e("PdfTextExtractor page $pageIndex", e)
             }
-            PageTextData(chars, pWidth, pHeight)
+
+            val result = PageTextData(chars, pWidth, pHeight)
+            pageCharsCache[cacheKey] = result
+            return result
         }
+    }
+
+    /** Call when a document is closed so we don't hold stale data */
+    fun evict(file: File) {
+        val prefix = file.absolutePath
+        pageCharsCache.keys.filter { it.startsWith(prefix) }.forEach { pageCharsCache.remove(it) }
+        fileLocks.remove(prefix)
     }
 }

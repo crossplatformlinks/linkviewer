@@ -37,51 +37,52 @@ class PdfSelectionView @JvmOverloads constructor(
             invalidate()
         }
 
-    private var scaleXF = 1f
-    private var scaleYF = 1f
+    // Scale from PDF coordinate space → view pixels
+    private var scaleXF = 0f
+    private var scaleYF = 0f
 
     private var selectionStartIdx = -1
     private var selectionEndIdx = -1
 
-    private val highlightPaint = Paint().apply {
+    private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-    }
-    
-    private val underlinePaint = Paint().apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 3f
     }
 
-    private val selectionPaint = Paint().apply {
-        style = Paint.Style.FILL
-        color = Color.argb(100, 0, 150, 255)
+    private val underlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+        strokeCap = Paint.Cap.ROUND
     }
-    
-    private val handlePaint = Paint().apply {
+
+    private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#0096FF")
+        color = Color.argb(80, 33, 150, 243)
+    }
+
+    private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#2196F3")
     }
 
     private var draggingHandle: HandleType? = null
 
     enum class HandleType { START, END }
 
-    private val handleRadius = 24f
-    private val handleTouchRadius = 60f
+    private val handleRadius = 20f
+    private val handleTouchRadius = 56f
 
     private var startHandleCenter = PointF()
     private var endHandleCenter = PointF()
 
     private val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
-        override fun onDown(e: MotionEvent): Boolean {
-            return true
-        }
+        // Must return true from onDown so the gesture detector receives the full gesture sequence
+        override fun onDown(e: MotionEvent): Boolean = true
 
         override fun onLongPress(e: MotionEvent) {
-            if (pageTextData == null) return
+            val data = pageTextData ?: return
+            if (data.chars.isEmpty()) return
             val idx = findCharIndexAt(e.x, e.y)
             if (idx != -1) {
-                // Select word
                 selectWordAt(idx)
                 parent?.requestDisallowInterceptTouchEvent(true)
             }
@@ -91,19 +92,16 @@ class PdfSelectionView @JvmOverloads constructor(
             if (hasSelection()) {
                 clearSelection()
                 return true
-            } else {
-                val clickedAnno = findAnnotationAt(e.x, e.y)
-                if (clickedAnno != null) {
-                    val rects = parseRects(clickedAnno.rectsJson)
-                    val rect = rects.firstOrNull() ?: RectF(e.x, e.y, e.x, e.y)
-                    listener?.onAnnotationClicked(clickedAnno, mapRectToView(rect))
-                    return true
-                } else {
-                    listener?.onPageSingleTapped()
-                    return true
-                }
             }
-            return false
+            val clickedAnno = findAnnotationAt(e.x, e.y)
+            if (clickedAnno != null) {
+                val rects = parseRects(clickedAnno.rectsJson)
+                val rect = rects.firstOrNull()?.let { mapRectToView(it) } ?: RectF(e.x, e.y, e.x + 1f, e.y + 1f)
+                listener?.onAnnotationClicked(clickedAnno, rect)
+                return true
+            }
+            listener?.onPageSingleTapped()
+            return true
         }
     })
 
@@ -114,7 +112,7 @@ class PdfSelectionView @JvmOverloads constructor(
 
     private fun updateScale() {
         val data = pageTextData ?: return
-        if (data.pageWidth > 0 && data.pageHeight > 0) {
+        if (width > 0 && height > 0 && data.pageWidth > 0 && data.pageHeight > 0) {
             scaleXF = width.toFloat() / data.pageWidth
             scaleYF = height.toFloat() / data.pageHeight
         }
@@ -122,18 +120,21 @@ class PdfSelectionView @JvmOverloads constructor(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         var handled = gestureDetector.onTouchEvent(event)
-        
+
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (hasSelection()) {
-                    if (isTouchOnHandle(event.x, event.y, startHandleCenter)) {
-                        draggingHandle = HandleType.START
-                        parent?.requestDisallowInterceptTouchEvent(true)
-                        handled = true
-                    } else if (isTouchOnHandle(event.x, event.y, endHandleCenter)) {
-                        draggingHandle = HandleType.END
-                        parent?.requestDisallowInterceptTouchEvent(true)
-                        handled = true
+                    when {
+                        isTouchOnHandle(event.x, event.y, startHandleCenter) -> {
+                            draggingHandle = HandleType.START
+                            parent?.requestDisallowInterceptTouchEvent(true)
+                            handled = true
+                        }
+                        isTouchOnHandle(event.x, event.y, endHandleCenter) -> {
+                            draggingHandle = HandleType.END
+                            parent?.requestDisallowInterceptTouchEvent(true)
+                            handled = true
+                        }
                     }
                 }
             }
@@ -160,7 +161,7 @@ class PdfSelectionView @JvmOverloads constructor(
             }
         }
 
-        return handled || super.onTouchEvent(event)
+        return handled
     }
 
     private fun isTouchOnHandle(x: Float, y: Float, handleCenter: PointF): Boolean {
@@ -171,30 +172,25 @@ class PdfSelectionView @JvmOverloads constructor(
 
     private fun findCharIndexAt(x: Float, y: Float): Int {
         val data = pageTextData ?: return -1
+        if (scaleXF <= 0f || scaleYF <= 0f) return -1
         val pdfX = x / scaleXF
         val pdfY = y / scaleYF
-        // Expand touch target slightly
-        val touchRect = RectF(pdfX - 10, pdfY - 10, pdfX + 10, pdfY + 10)
-        
+        val touchRect = RectF(pdfX - 12f, pdfY - 16f, pdfX + 12f, pdfY + 16f)
         for (i in data.chars.indices) {
-            if (RectF.intersects(data.chars[i].bounds, touchRect)) {
-                return i
-            }
+            if (RectF.intersects(data.chars[i].bounds, touchRect)) return i
         }
         return -1
     }
 
     private fun findAnnotationAt(x: Float, y: Float): PdfAnnotation? {
+        if (scaleXF <= 0f || scaleYF <= 0f) return null
         val pdfX = x / scaleXF
         val pdfY = y / scaleYF
-        
         for (anno in annotations) {
             val rects = parseRects(anno.rectsJson)
             for (rect in rects) {
-                // expand hit box
-                if (rect.contains(pdfX, pdfY) || RectF(rect.left - 5, rect.top - 5, rect.right + 5, rect.bottom + 5).contains(pdfX, pdfY)) {
-                    return anno
-                }
+                val expanded = RectF(rect.left - 5f, rect.top - 8f, rect.right + 5f, rect.bottom + 8f)
+                if (expanded.contains(pdfX, pdfY)) return anno
             }
         }
         return null
@@ -204,12 +200,8 @@ class PdfSelectionView @JvmOverloads constructor(
         val data = pageTextData ?: return
         var start = idx
         var end = idx
-        while (start > 0 && data.chars[start - 1].unicode.isNotBlank() && !data.chars[start - 1].unicode.matches(Regex("\\s"))) {
-            start--
-        }
-        while (end < data.chars.size - 1 && data.chars[end + 1].unicode.isNotBlank() && !data.chars[end + 1].unicode.matches(Regex("\\s"))) {
-            end++
-        }
+        while (start > 0 && data.chars[start - 1].unicode.isNotBlank()) start--
+        while (end < data.chars.size - 1 && data.chars[end + 1].unicode.isNotBlank()) end++
         selectionStartIdx = start
         selectionEndIdx = end
         notifySelectionChanged()
@@ -223,7 +215,7 @@ class PdfSelectionView @JvmOverloads constructor(
         invalidate()
     }
 
-    fun hasSelection() = selectionStartIdx != -1 && selectionEndIdx != -1 && selectionStartIdx <= selectionEndIdx
+    fun hasSelection() = selectionStartIdx in 0..selectionEndIdx
 
     private fun notifySelectionChanged() {
         if (!hasSelection()) {
@@ -231,66 +223,66 @@ class PdfSelectionView @JvmOverloads constructor(
             return
         }
         val data = pageTextData ?: return
-        val rects = mutableListOf<RectF>()
-        val sb = java.lang.StringBuilder()
+        val rawRects = mutableListOf<RectF>()
+        val sb = StringBuilder()
         for (i in selectionStartIdx..selectionEndIdx) {
-            rects.add(data.chars[i].bounds)
+            rawRects.add(data.chars[i].bounds)
             sb.append(data.chars[i].unicode)
         }
-        val merged = mergeRects(rects)
+        val merged = mergeRects(rawRects)
         val viewRects = merged.map { mapRectToView(it) }
         listener?.onSelectionChanged(true, viewRects, sb.toString())
     }
 
     private fun mapRectToView(r: RectF): RectF {
+        if (scaleXF <= 0f || scaleYF <= 0f) return RectF(r)
         return RectF(r.left * scaleXF, r.top * scaleYF, r.right * scaleXF, r.bottom * scaleYF)
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        
+        if (scaleXF <= 0f || scaleYF <= 0f) return
+
         // Draw saved annotations
         for (anno in annotations) {
             val rects = parseRects(anno.rectsJson)
-            if (anno.type == "HIGHLIGHT") {
-                highlightPaint.color = anno.color
-                for (r in rects) {
-                    canvas.drawRect(mapRectToView(r), highlightPaint)
+            when (anno.type) {
+                "HIGHLIGHT" -> {
+                    highlightPaint.color = anno.color
+                    for (r in rects) canvas.drawRect(mapRectToView(r), highlightPaint)
                 }
-            } else if (anno.type == "UNDERLINE") {
-                underlinePaint.color = anno.color
-                for (r in rects) {
-                    val vr = mapRectToView(r)
-                    canvas.drawLine(vr.left, vr.bottom, vr.right, vr.bottom, underlinePaint)
+                "UNDERLINE" -> {
+                    underlinePaint.color = anno.color
+                    for (r in rects) {
+                        val vr = mapRectToView(r)
+                        canvas.drawLine(vr.left, vr.bottom, vr.right, vr.bottom, underlinePaint)
+                    }
                 }
             }
         }
 
-        // Draw active selection
+        // Draw active selection highlight + handles
         if (hasSelection()) {
             val data = pageTextData ?: return
-            val rects = mutableListOf<RectF>()
-            for (i in selectionStartIdx..selectionEndIdx) {
-                rects.add(data.chars[i].bounds)
-            }
-            val merged = mergeRects(rects).map { mapRectToView(it) }
-            for (r in merged) {
-                canvas.drawRect(r, selectionPaint)
-            }
+            val rawRects = mutableListOf<RectF>()
+            for (i in selectionStartIdx..selectionEndIdx) rawRects.add(data.chars[i].bounds)
+            val merged = mergeRects(rawRects).map { mapRectToView(it) }
+            for (r in merged) canvas.drawRect(r, selectionPaint)
 
             if (merged.isNotEmpty()) {
                 val first = merged.first()
                 val last = merged.last()
-                
+
                 startHandleCenter.set(first.left, first.top)
                 endHandleCenter.set(last.right, last.bottom)
-                
-                // Draw drop handle style
-                canvas.drawCircle(startHandleCenter.x, startHandleCenter.y - handleRadius, handleRadius, handlePaint)
-                canvas.drawLine(startHandleCenter.x, startHandleCenter.y - handleRadius, startHandleCenter.x, first.bottom, handlePaint)
-                
-                canvas.drawCircle(endHandleCenter.x, endHandleCenter.y + handleRadius, handleRadius, handlePaint)
-                canvas.drawLine(endHandleCenter.x, last.top, endHandleCenter.x, endHandleCenter.y + handleRadius, handlePaint)
+
+                // Start handle: circle above, vertical line down to text top
+                canvas.drawCircle(first.left, first.top - handleRadius, handleRadius, handlePaint)
+                canvas.drawRect(first.left - 2f, first.top - handleRadius * 2, first.left + 2f, first.bottom, handlePaint)
+
+                // End handle: circle below, vertical line up to text bottom
+                canvas.drawCircle(last.right, last.bottom + handleRadius, handleRadius, handlePaint)
+                canvas.drawRect(last.right - 2f, last.top, last.right + 2f, last.bottom + handleRadius * 2, handlePaint)
             }
         }
     }
@@ -301,8 +293,8 @@ class PdfSelectionView @JvmOverloads constructor(
         var current = RectF(rects[0])
         for (i in 1 until rects.size) {
             val next = rects[i]
-            // If roughly on the same line and adjacent
-            if (abs(current.centerY() - next.centerY()) < current.height() / 2 && next.left - current.right < current.height()) {
+            val sameRow = abs(current.centerY() - next.centerY()) < current.height() * 0.6f
+            if (sameRow) {
                 current.union(next)
             } else {
                 merged.add(current)
@@ -340,7 +332,7 @@ class PdfSelectionView @JvmOverloads constructor(
                         obj.getDouble("b").toFloat()
                     ))
                 }
-            } catch (e: Exception) { }
+            } catch (_: Exception) {}
             return list
         }
     }

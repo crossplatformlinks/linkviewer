@@ -549,34 +549,34 @@ class ReaderActivity : AppCompatActivity() {
         val first = pageLayout.findFirstVisibleItemPosition()
         val last = pageLayout.findLastVisibleItemPosition()
         if (first < 0) return
-        
-        // Find which page the selection is from
-        var targetHolder: com.rajat.pdfviewer.PdfViewAdapter.PdfPageViewHolder? = null
+
+        var targetPage = -1
         var targetSelectionView: PdfSelectionView? = null
-        
+
         for (i in first..last) {
-            val holder = binding.pdfView.recyclerView.findViewHolderForAdapterPosition(i) as? com.rajat.pdfviewer.PdfViewAdapter.PdfPageViewHolder
-            val sv = holder?.itemView?.findViewById<PdfSelectionView>(R.id.selectionView)
+            val holder = binding.pdfView.recyclerView.findViewHolderForAdapterPosition(i)
+                as? com.rajat.pdfviewer.PdfViewAdapter.PdfPageViewHolder ?: continue
+            val sv = holder.itemView.findViewById<PdfSelectionView>(R.id.selectionView)
             if (sv != null && sv.hasSelection()) {
-                targetHolder = holder
+                targetPage = i
                 targetSelectionView = sv
                 break
             }
         }
-        
-        targetSelectionView?.let {
-            val pdfRects = mutableListOf<RectF>()
-            val data = it.pageTextData ?: return
-            val scaleX = it.width.toFloat() / data.pageWidth
-            val scaleY = it.height.toFloat() / data.pageHeight
-            rects.forEach { r -> 
-                pdfRects.add(RectF(r.left / scaleX, r.top / scaleY, r.right / scaleX, r.bottom / scaleY))
-            }
-            // Add via viewModel
-            val page = binding.pdfView.recyclerView.getChildAdapterPosition(it.parent as android.view.View)
-            viewModel.addAnnotation(page, type, color, PdfSelectionView.serializeRects(pdfRects))
-            it.clearSelection()
+
+        if (targetPage < 0 || targetSelectionView == null) return
+        val sv = targetSelectionView
+        val data = sv.pageTextData ?: return
+        if (sv.width <= 0 || sv.height <= 0 || data.pageWidth <= 0 || data.pageHeight <= 0) return
+
+        val scaleX = sv.width.toFloat() / data.pageWidth
+        val scaleY = sv.height.toFloat() / data.pageHeight
+        val pdfRects = rects.map { r ->
+            RectF(r.left / scaleX, r.top / scaleY, r.right / scaleX, r.bottom / scaleY)
         }
+        viewModel.addAnnotation(targetPage, type, color, PdfSelectionView.serializeRects(pdfRects))
+        sv.clearSelection()
+        selectionPopup?.dismiss()
     }
     
     private fun showAnnotationActionPopup(anno: PdfAnnotation, rect: RectF) {
