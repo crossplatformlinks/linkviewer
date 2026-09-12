@@ -42,30 +42,38 @@
 </LinearLayout>
 <com.google.android.material.materialswitch.MaterialSwitch android:checked="true" android:id="@+id/toggle_show_fab" android:layout_height="wrap_content" android:layout_width="wrap_content"/>
 </LinearLayout><TextView android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:layout_marginStart="18dp" android:layout_marginTop="12dp" android:layout_width="wrap_content" android:text="Default Position" android:textColor="@color/text_dim" android:textSize="11sp"/><GridLayout android:columnCount="2" android:layout_height="wrap_content" android:layout_marginBottom="16dp" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent" android:rowCount="2">
-<FrameLayout
-    android:background="@drawable/bg_elevated_md"
-    android:elevation="4dp"
-    android:clipToOutline="true" android:id="@+id/corner_top_left" android:layout_columnWeight="1" android:layout_height="48dp" android:layout_margin="4dp" android:layout_rowWeight="1" android:layout_width="0dp"    >
+<com.google.android.material.card.MaterialCardView
+    app:cardBackgroundColor="@color/surface_elevated"
+    app:cardElevation="4dp"
+    app:strokeWidth="1dp"
+    app:strokeColor="@color/stroke"
+    android:id="@+id/corner_top_left" android:layout_columnWeight="1" android:layout_height="48dp" android:layout_margin="4dp" android:layout_rowWeight="1" android:layout_width="0dp"    >
 <TextView android:fontFamily="@font/jetbrains_mono" android:layout_gravity="bottom|center_horizontal" android:layout_height="wrap_content" android:layout_marginBottom="5dp" android:layout_width="wrap_content" android:text="TOP LEFT" android:textColor="@color/text_faint" android:textSize="8sp"/>
-</FrameLayout>
-<FrameLayout
-    android:background="@drawable/bg_elevated_md"
-    android:elevation="4dp"
-    android:clipToOutline="true" android:id="@+id/corner_top_right" android:layout_columnWeight="1" android:layout_height="48dp" android:layout_margin="4dp" android:layout_rowWeight="1" android:layout_width="0dp"    >
+</com.google.android.material.card.MaterialCardView>
+<com.google.android.material.card.MaterialCardView
+    app:cardBackgroundColor="@color/surface_elevated"
+    app:cardElevation="4dp"
+    app:strokeWidth="1dp"
+    app:strokeColor="@color/stroke"
+    android:id="@+id/corner_top_right" android:layout_columnWeight="1" android:layout_height="48dp" android:layout_margin="4dp" android:layout_rowWeight="1" android:layout_width="0dp"    >
 <TextView android:fontFamily="@font/jetbrains_mono" android:layout_gravity="bottom|center_horizontal" android:layout_height="wrap_content" android:layout_marginBottom="5dp" android:layout_width="wrap_content" android:text="TOP RIGHT" android:textColor="@color/text_faint" android:textSize="8sp"/>
-</FrameLayout>
-<FrameLayout
-    android:background="@drawable/bg_elevated_md"
-    android:elevation="4dp"
-    android:clipToOutline="true" android:id="@+id/corner_bottom_left" android:layout_columnWeight="1" android:layout_height="48dp" android:layout_margin="4dp" android:layout_rowWeight="1" android:layout_width="0dp"    >
+</com.google.android.material.card.MaterialCardView>
+<com.google.android.material.card.MaterialCardView
+    app:cardBackgroundColor="@color/surface_elevated"
+    app:cardElevation="4dp"
+    app:strokeWidth="1dp"
+    app:strokeColor="@color/stroke"
+    android:id="@+id/corner_bottom_left" android:layout_columnWeight="1" android:layout_height="48dp" android:layout_margin="4dp" android:layout_rowWeight="1" android:layout_width="0dp"    >
 <TextView android:fontFamily="@font/jetbrains_mono" android:layout_gravity="bottom|center_horizontal" android:layout_height="wrap_content" android:layout_marginBottom="5dp" android:layout_width="wrap_content" android:text="BOTTOM LEFT" android:textColor="@color/text_faint" android:textSize="8sp"/>
-</FrameLayout>
-<FrameLayout
-    android:background="@drawable/bg_elevated_md"
-    android:elevation="4dp"
-    android:clipToOutline="true" android:id="@+id/corner_bottom_right" android:layout_columnWeight="1" android:layout_height="48dp" android:layout_margin="4dp" android:layout_rowWeight="1" android:layout_width="0dp"    >
+</com.google.android.material.card.MaterialCardView>
+<com.google.android.material.card.MaterialCardView
+    app:cardBackgroundColor="@color/surface_elevated"
+    app:cardElevation="4dp"
+    app:strokeWidth="1dp"
+    app:strokeColor="@color/stroke"
+    android:id="@+id/corner_bottom_right" android:layout_columnWeight="1" android:layout_height="48dp" android:layout_margin="4dp" android:layout_rowWeight="1" android:layout_width="0dp"    >
 <TextView android:fontFamily="@font/jetbrains_mono" android:layout_gravity="bottom|center_horizontal" android:layout_height="wrap_content" android:layout_marginBottom="5dp" android:layout_width="wrap_content" android:text="BOTTOM RIGHT" android:textColor="@color/accent" android:textSize="8sp"/>
-</FrameLayout>
+</com.google.android.material.card.MaterialCardView>
 </GridLayout></LinearLayout><TextView android:fontFamily="@font/jetbrains_mono" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_marginTop="20dp" android:layout_width="wrap_content" android:letterSpacing="0.1" android:text="DOWNLOADS" android:textAllCaps="true" android:textColor="@color/accent" android:textSize="10sp"/><LinearLayout android:background="@drawable/bg_elevated_lg" android:clipToOutline="true" android:elevation="8dp" android:layout_height="wrap_content" android:layout_marginBottom="16dp" android:layout_marginHorizontal="16dp" android:layout_width="match_parent" android:orientation="vertical"><LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_marginEnd="18dp" android:layout_marginStart="18dp" android:layout_width="match_parent" android:paddingBottom="12dp" android:paddingTop="12dp">
 <TextView android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:text="Save Location" android:textColor="@color/text_primary" android:textSize="13sp"/>
 <TextView android:fontFamily="@font/jetbrains_mono" android:id="@+id/download_location_val" android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Downloads ▾" android:textColor="@color/accent" android:textSize="11sp"/>

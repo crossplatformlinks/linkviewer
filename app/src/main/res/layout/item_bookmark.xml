@@ -13,38 +13,39 @@
         android:layout_height="wrap_content"
         android:fontFamily="@font/jetbrains_mono"
         android:textColor="@color/accent"
-        android:textSize="@dimen/text_md"
+        android:textSize="11sp"
         tools:text="PAGE 12" />
 
     <TextView
         android:id="@+id/item_label"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/spacing_xxs"
+        android:layout_marginTop="2dp"
         android:fontFamily="@font/inter"
         android:maxLines="1"
         android:textColor="@color/text_primary"
-        android:textSize="@dimen/text_md"
+        android:textSize="13sp"
         tools:text="Quarterly figures" />
 
     <TextView
         android:id="@+id/item_filename"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
         android:ellipsize="middle"
         android:fontFamily="@font/jetbrains_mono"
         android:maxLines="1"
-        android:textColor="@color/text_muted"
-        android:textSize="@dimen/text_xs"
+        android:textColor="@color/text_dim"
+        android:textSize="10sp"
         tools:text="quarterly-report.pdf" />
 
     <TextView
         android:id="@+id/item_created"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/spacing_xxs"
-        android:fontFamily="@font/jetbrains_mono"
+        android:layout_marginTop="4dp"
+        android:fontFamily="@font/inter"
         android:textColor="@color/text_muted"
-        android:textSize="@dimen/text_xs"
+        android:textSize="10sp"
         tools:text="Aug 23, 2026" />
 </LinearLayout>
