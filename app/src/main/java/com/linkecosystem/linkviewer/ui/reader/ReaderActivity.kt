@@ -149,6 +149,14 @@ class ReaderActivity : AppCompatActivity() {
             override fun onAnnotationClicked(annotation: PdfAnnotation, rect: RectF) {
                 showAnnotationActionPopup(annotation, rect)
             }
+            
+            override fun onPageSingleTapped() {
+                if (immersiveMode) {
+                    toggleImmersiveMode()
+                } else {
+                    revealChrome()
+                }
+            }
         }
     }
 

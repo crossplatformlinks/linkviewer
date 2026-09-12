@@ -19,6 +19,7 @@ class PdfSelectionView @JvmOverloads constructor(
     interface Listener {
         fun onSelectionChanged(hasSelection: Boolean, rects: List<RectF>?, text: String?)
         fun onAnnotationClicked(annotation: PdfAnnotation, rect: RectF)
+        fun onPageSingleTapped()
     }
 
     var listener: Listener? = null
@@ -72,6 +73,10 @@ class PdfSelectionView @JvmOverloads constructor(
     private var endHandleCenter = PointF()
 
     private val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent): Boolean {
+            return true
+        }
+
         override fun onLongPress(e: MotionEvent) {
             if (pageTextData == null) return
             val idx = findCharIndexAt(e.x, e.y)
@@ -92,6 +97,9 @@ class PdfSelectionView @JvmOverloads constructor(
                     val rects = parseRects(clickedAnno.rectsJson)
                     val rect = rects.firstOrNull() ?: RectF(e.x, e.y, e.x, e.y)
                     listener?.onAnnotationClicked(clickedAnno, mapRectToView(rect))
+                    return true
+                } else {
+                    listener?.onPageSingleTapped()
                     return true
                 }
             }
