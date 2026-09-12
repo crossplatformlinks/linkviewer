@@ -17,7 +17,7 @@ class PdfSelectionView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     interface Listener {
-        fun onSelectionChanged(hasSelection: Boolean, rects: List<RectF>?, text: String?)
+        fun onSelectionChanged(hasSelection: Boolean, rects: List<RectF>?, text: String?, isDragging: Boolean)
         fun onAnnotationClicked(annotation: PdfAnnotation, rect: RectF)
         fun onPageSingleTapped()
     }
@@ -75,13 +75,12 @@ class PdfSelectionView @JvmOverloads constructor(
     private var endHandleCenter = PointF()
 
     private val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
-        // Must return true from onDown so the gesture detector receives the full gesture sequence
         override fun onDown(e: MotionEvent): Boolean = true
 
         override fun onLongPress(e: MotionEvent) {
             val data = pageTextData ?: return
             if (data.chars.isEmpty()) return
-            val idx = findCharIndexAt(e.x, e.y)
+            val idx = findClosestCharIndexAt(e.x, e.y)
             if (idx != -1) {
                 selectWordAt(idx)
                 parent?.requestDisallowInterceptTouchEvent(true)
@@ -128,11 +127,13 @@ class PdfSelectionView @JvmOverloads constructor(
                         isTouchOnHandle(event.x, event.y, startHandleCenter) -> {
                             draggingHandle = HandleType.START
                             parent?.requestDisallowInterceptTouchEvent(true)
+                            notifySelectionChanged(isDragging = true)
                             handled = true
                         }
                         isTouchOnHandle(event.x, event.y, endHandleCenter) -> {
                             draggingHandle = HandleType.END
                             parent?.requestDisallowInterceptTouchEvent(true)
+                            notifySelectionChanged(isDragging = true)
                             handled = true
                         }
                     }
@@ -140,14 +141,14 @@ class PdfSelectionView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 if (draggingHandle != null) {
-                    val idx = findCharIndexAt(event.x, event.y)
+                    val idx = findClosestCharIndexAt(event.x, event.y)
                     if (idx != -1) {
                         if (draggingHandle == HandleType.START) {
                             selectionStartIdx = minOf(idx, selectionEndIdx)
                         } else {
                             selectionEndIdx = maxOf(idx, selectionStartIdx)
                         }
-                        notifySelectionChanged()
+                        notifySelectionChanged(isDragging = true)
                         invalidate()
                     }
                     handled = true
@@ -156,6 +157,7 @@ class PdfSelectionView @JvmOverloads constructor(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (draggingHandle != null) {
                     draggingHandle = null
+                    notifySelectionChanged(isDragging = false)
                     handled = true
                 }
             }
@@ -170,16 +172,30 @@ class PdfSelectionView @JvmOverloads constructor(
         return dx * dx + dy * dy <= handleTouchRadius * handleTouchRadius
     }
 
-    private fun findCharIndexAt(x: Float, y: Float): Int {
+    private fun findClosestCharIndexAt(x: Float, y: Float): Int {
         val data = pageTextData ?: return -1
         if (scaleXF <= 0f || scaleYF <= 0f) return -1
         val pdfX = x / scaleXF
         val pdfY = y / scaleYF
-        val touchRect = RectF(pdfX - 12f, pdfY - 16f, pdfX + 12f, pdfY + 16f)
+        
+        var closestIdx = -1
+        var minDistance = Float.MAX_VALUE
+        
+        // Find closest character in a slightly expanded vertical band
         for (i in data.chars.indices) {
-            if (RectF.intersects(data.chars[i].bounds, touchRect)) return i
+            val bounds = data.chars[i].bounds
+            val dx = maxOf(0f, maxOf(bounds.left - pdfX, pdfX - bounds.right))
+            val dy = maxOf(0f, maxOf(bounds.top - pdfY, pdfY - bounds.bottom))
+            
+            // heavily penalize vertical distance so we snap to the nearest line first
+            val dist = dx * dx + (dy * dy * 5f)
+            
+            if (dist < minDistance && dy < 30f) { // only snap if reasonably close vertically
+                minDistance = dist
+                closestIdx = i
+            }
         }
-        return -1
+        return closestIdx
     }
 
     private fun findAnnotationAt(x: Float, y: Float): PdfAnnotation? {
@@ -200,38 +216,70 @@ class PdfSelectionView @JvmOverloads constructor(
         val data = pageTextData ?: return
         var start = idx
         var end = idx
-        while (start > 0 && data.chars[start - 1].unicode.isNotBlank()) start--
-        while (end < data.chars.size - 1 && data.chars[end + 1].unicode.isNotBlank()) end++
+        val charHeight = data.chars[idx].bounds.height()
+
+        while (start > 0) {
+            val curr = data.chars[start]
+            val prev = data.chars[start - 1]
+            if (prev.unicode.isBlank()) break
+            if (abs(curr.bounds.centerY() - prev.bounds.centerY()) > charHeight * 0.5f) break
+            if (curr.bounds.left - prev.bounds.right > charHeight * 0.3f) break
+            start--
+        }
+
+        while (end < data.chars.size - 1) {
+            val curr = data.chars[end]
+            val next = data.chars[end + 1]
+            if (next.unicode.isBlank()) break
+            if (abs(next.bounds.centerY() - curr.bounds.centerY()) > charHeight * 0.5f) break
+            if (next.bounds.left - curr.bounds.right > charHeight * 0.3f) break
+            end++
+        }
+
         selectionStartIdx = start
         selectionEndIdx = end
-        notifySelectionChanged()
+        notifySelectionChanged(isDragging = false)
         invalidate()
     }
 
     fun clearSelection() {
         selectionStartIdx = -1
         selectionEndIdx = -1
-        notifySelectionChanged()
+        notifySelectionChanged(isDragging = false)
         invalidate()
     }
 
     fun hasSelection() = selectionStartIdx in 0..selectionEndIdx
 
-    private fun notifySelectionChanged() {
+    private fun notifySelectionChanged(isDragging: Boolean) {
         if (!hasSelection()) {
-            listener?.onSelectionChanged(false, null, null)
+            listener?.onSelectionChanged(false, null, null, false)
             return
         }
         val data = pageTextData ?: return
         val rawRects = mutableListOf<RectF>()
         val sb = StringBuilder()
+        
         for (i in selectionStartIdx..selectionEndIdx) {
             rawRects.add(data.chars[i].bounds)
+            
+            if (i > selectionStartIdx) {
+                val prev = data.chars[i - 1]
+                val curr = data.chars[i]
+                val charHeight = curr.bounds.height()
+                
+                if (abs(curr.bounds.centerY() - prev.bounds.centerY()) > charHeight * 0.5f) {
+                    sb.append("\n")
+                } else if (curr.bounds.left - prev.bounds.right > charHeight * 0.2f) {
+                    sb.append(" ")
+                }
+            }
             sb.append(data.chars[i].unicode)
         }
+        
         val merged = mergeRects(rawRects)
         val viewRects = merged.map { mapRectToView(it) }
-        listener?.onSelectionChanged(true, viewRects, sb.toString())
+        listener?.onSelectionChanged(true, viewRects, sb.toString(), isDragging)
     }
 
     private fun mapRectToView(r: RectF): RectF {
