@@ -5,6 +5,7 @@ import com.google.android.gms.ads.MobileAds
 import com.linkecosystem.linkviewer.data.datastore.AppSettings
 import com.linkecosystem.linkviewer.data.repo.LibraryRepository
 import com.linkecosystem.linkviewer.utils.AppLogger
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -23,6 +24,10 @@ class LinkViewerApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // PdfBox-Android requires this before any PDDocument.load() call,
+        // otherwise it crashes trying to access font/resource files.
+        PDFBoxResourceLoader.init(this)
 
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             val channel = android.app.NotificationChannel(
