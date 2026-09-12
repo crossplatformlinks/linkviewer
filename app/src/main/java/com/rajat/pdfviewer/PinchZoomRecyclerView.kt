@@ -29,6 +29,7 @@ class PinchZoomRecyclerView @JvmOverloads constructor(
     // Zoom and pan state
     private var scaleFactor = 1f
     private var isZoomEnabled = true
+    private var minZoom = MIN_ZOOM
     private var maxZoom = MAX_ZOOM
     private var zoomDuration = ZOOM_DURATION
     private var isZoomingInProgress = false
@@ -64,13 +65,25 @@ class PinchZoomRecyclerView @JvmOverloads constructor(
     fun isZoomedIn(): Boolean = scaleFactor > 1f
 
     fun getZoomScale(): Float = scaleFactor
+    fun getPanX(): Float = posX
+    fun getPanY(): Float = posY
 
     fun getMaxZoomScale(): Float = maxZoom
 
     fun setMaxZoomScale(maxZoomScale: Float) {
-        maxZoom = maxZoomScale.coerceIn(1f, HARD_MAX_ZOOM)
+        maxZoom = maxZoomScale.coerceIn(minZoom, HARD_MAX_ZOOM)
         if (scaleFactor > maxZoom) {
             scaleFactor = maxZoom
+            clampPosition()
+            invalidate()
+            zoomChangeListener?.invoke(isZoomedIn(), scaleFactor)
+        }
+    }
+
+    fun setMinZoomScale(minZoomScale: Float) {
+        minZoom = minZoomScale.coerceIn(HARD_MIN_ZOOM, 1f)
+        if (scaleFactor < minZoom) {
+            scaleFactor = minZoom
             clampPosition()
             invalidate()
             zoomChangeListener?.invoke(isZoomedIn(), scaleFactor)
@@ -268,7 +281,7 @@ class PinchZoomRecyclerView @JvmOverloads constructor(
             val spanRatio = detector.currentSpan / pinchStartSpan
             if (spanRatio in 0.98f..1.02f) return true // ignore micro-changes
 
-            val newScale = (pinchStartScale * spanRatio).coerceIn(1f, maxZoom)
+            val newScale = (pinchStartScale * spanRatio).coerceIn(minZoom, maxZoom)
             if (newScale != scaleFactor) {
                 scaleFactor = newScale
 
@@ -315,18 +328,30 @@ class PinchZoomRecyclerView @JvmOverloads constructor(
      * Clamps the panning translation to avoid over-scrolling beyond the content bounds.
      */
     private fun clampPosition() {
-        // horizontal clamp (unchanged)
         val contentWidth = width * scaleFactor
-        posX = posX.coerceIn(-(contentWidth - width).coerceAtLeast(0f), 0f)
+        if (contentWidth < width) {
+            posX = (width - contentWidth) / 2f
+        } else {
+            posX = posX.coerceIn(-(contentWidth - width), 0f)
+        }
 
         if (!isSinglePage()) {
             val maxBottomOverflow = (height * (scaleFactor - 1f)).coerceAtLeast(0f)
-            posY = posY.coerceIn(-maxBottomOverflow, 0f)
+            if (scaleFactor < 1f) {
+                posY = 0f
+            } else {
+                posY = posY.coerceIn(-maxBottomOverflow, 0f)
+            }
             return
         }
+        
         val contentHeight = getSinglePageContentHeight()
-        val maxPosY = (contentHeight - height).coerceAtLeast(0f)
-        posY = posY.coerceIn(-maxPosY, maxPosY)
+        if (contentHeight < height) {
+            posY = (height - contentHeight) / 2f
+        } else {
+            val maxPosY = (contentHeight - height)
+            posY = posY.coerceIn(-maxPosY, 0f)
+        }
     }
 
     private fun getSinglePageContentHeight(): Float {
@@ -420,7 +445,7 @@ class PinchZoomRecyclerView @JvmOverloads constructor(
      */
     fun zoomOut() {
         if (!isZoomEnabled) return
-        val targetScale = (scaleFactor - 0.5f).coerceAtLeast(1f)
+        val targetScale = (scaleFactor - 0.5f).coerceAtLeast(minZoom)
         zoomTo(targetScale, width / 2f, height / 2f, zoomDuration)
     }
 
@@ -469,8 +494,10 @@ class PinchZoomRecyclerView @JvmOverloads constructor(
 
     companion object {
         private const val INVALID_POINTER_ID = -1
+        private const val MIN_ZOOM = 1.0f
         private const val MAX_ZOOM = 3.0f
-        private const val HARD_MAX_ZOOM = 5.0f
+        private const val HARD_MIN_ZOOM = 0.1f
+        private const val HARD_MAX_ZOOM = 10.0f
         private const val ZOOM_DURATION = 300L
     }
 }

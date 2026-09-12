@@ -346,9 +346,7 @@ class ReaderActivity : AppCompatActivity() {
                         binding.btnPrevPage.isVisible = singlePage
                         binding.btnNextPage.isVisible = singlePage
                         if (viewerReady) {
-                            // Pages render at ~view-width resolution and zoom is pure
-                            // canvas scaling (no re-render), so capping the max keeps
-                            // the content readable instead of hopelessly pixelated.
+                            binding.pdfView.recyclerView.setMinZoomScale(MIN_ZOOM_SCALE)
                             binding.pdfView.recyclerView.setMaxZoomScale(MAX_ZOOM_SCALE)
                         }
                         if (settings.keepScreenOn) {
@@ -503,9 +501,23 @@ class ReaderActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------------ overflow / sheets
 
+    // Color definitions shared between popup and annotation color change
+    private val annotationColors = listOf(
+        Color.parseColor("#FBC02D") to "Yellow",
+        Color.parseColor("#4CAF50") to "Green",
+        Color.parseColor("#2196F3") to "Blue",
+        Color.parseColor("#E91E63") to "Pink",
+        Color.parseColor("#FF9800") to "Orange"
+    )
+
     private fun showSelectionPopup(rects: List<RectF>) {
         selectionPopup?.dismiss()
         val popupBinding = ViewSelectionPopupBinding.inflate(layoutInflater)
+
+        // Sync swatch to current color
+        popupBinding.colorSwatchIndicator.backgroundTintList =
+            android.content.res.ColorStateList.valueOf(lastUsedColor)
+
         // Measure before showing
         popupBinding.root.measure(
             android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED),
@@ -514,28 +526,17 @@ class ReaderActivity : AppCompatActivity() {
         val popupWidth = popupBinding.root.measuredWidth
         val popupHeight = popupBinding.root.measuredHeight
 
-        val popup = PopupWindow(popupBinding.root, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, false)
+        val popup = PopupWindow(
+            popupBinding.root,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            false
+        )
         popup.isOutsideTouchable = true
         popup.elevation = 24f
         selectionPopup = popup
-        
-        val pageLayout = binding.pdfView.recyclerView.layoutManager as LinearLayoutManager
-        val first = pageLayout.findFirstVisibleItemPosition()
-        val pageView = pageLayout.findViewByPosition(first)
-        
-        val colors = listOf(Color.parseColor("#FBC02D"), Color.parseColor("#4CAF50"), Color.parseColor("#2196F3"), Color.parseColor("#E91E63"), Color.parseColor("#FF9800"))
-        val views = listOf(popupBinding.colorYellow, popupBinding.colorGreen, popupBinding.colorBlue, popupBinding.colorPink, popupBinding.colorOrange)
-        
-        views.forEachIndexed { idx, v ->
-            v.setOnClickListener { lastUsedColor = colors[idx] }
-        }
 
-        popupBinding.btnHighlight.setOnClickListener {
-            saveAnnotation("HIGHLIGHT", lastUsedColor)
-        }
-        popupBinding.btnUnderline.setOnClickListener {
-            saveAnnotation("UNDERLINE", lastUsedColor)
-        }
+        // --- Action buttons ---
         popupBinding.btnCopy.setOnClickListener {
             activeSelectionText?.let { t ->
                 val cb = getSystemService(android.content.ClipboardManager::class.java)
@@ -544,6 +545,35 @@ class ReaderActivity : AppCompatActivity() {
             }
             popup.dismiss()
         }
+
+        popupBinding.btnHighlight.setOnClickListener {
+            saveAnnotation("HIGHLIGHT", lastUsedColor)
+        }
+
+        popupBinding.btnUnderline.setOnClickListener {
+            saveAnnotation("UNDERLINE", lastUsedColor)
+        }
+
+        // --- Color picker dropdown ---
+        popupBinding.btnColorPicker.setOnClickListener { anchor ->
+            val colorMenu = PopupMenu(this, anchor)
+            annotationColors.forEachIndexed { idx, (_, name) ->
+                colorMenu.menu.add(0, idx, idx, name)
+            }
+            colorMenu.setOnMenuItemClickListener { item ->
+                val (color, _) = annotationColors[item.itemId]
+                lastUsedColor = color
+                popupBinding.colorSwatchIndicator.backgroundTintList =
+                    android.content.res.ColorStateList.valueOf(color)
+                true
+            }
+            colorMenu.show()
+        }
+
+        // --- Position the popup above (or below) the selection ---
+        val pageLayout = binding.pdfView.recyclerView.layoutManager as LinearLayoutManager
+        val first = pageLayout.findFirstVisibleItemPosition()
+        val pageView = pageLayout.findViewByPosition(first)
 
         var minTop = Float.MAX_VALUE
         var maxBottom = 0f
@@ -555,20 +585,37 @@ class ReaderActivity : AppCompatActivity() {
             if (it.left < minLeft) minLeft = it.left
             if (it.right > maxRight) maxRight = it.right
         }
-        
-        val pageX = pageView?.left ?: 0
-        val pageY = pageView?.top ?: 0
-        
-        val screenCenterX = (minLeft + maxRight) / 2 + pageX
-        var x = (screenCenterX - (popupWidth / 2)).toInt()
-        
+
+        // Rects are in unscaled view-local space. Apply zoom+pan to get PinchZoomRecyclerView
+        // canvas space, then add the RecyclerView's window position for true screen coords.
+        val rv = binding.pdfView.recyclerView
+        val zoomScale = rv.getZoomScale()
+        val panX = rv.getPanX()
+        val panY = rv.getPanY()
+
+        val location = IntArray(2)
+        pageView?.getLocationInWindow(location)
+        val pageX = location[0]
+        val pageY = location[1]
+
+        val screenTop    = minTop    * zoomScale + panY + pageY
+        val screenBottom = maxBottom * zoomScale + panY + pageY
+        val screenLeft   = minLeft   * zoomScale + panX + pageX
+        val screenRight  = maxRight  * zoomScale + panX + pageX
+
+        val screenCenterX = (screenLeft + screenRight) / 2f
+        var x = (screenCenterX - popupWidth / 2f).toInt()
+
         val screenWidth = resources.displayMetrics.widthPixels
         if (x < 24) x = 24
         if (x + popupWidth > screenWidth - 24) x = screenWidth - popupWidth - 24
 
-        var y = (minTop + pageY).toInt() - popupHeight - 48
+        val density = resources.displayMetrics.density
+        val cmMargin = (32 * density).toInt() // ~0.5 cm
+
+        var y = screenTop.toInt() - popupHeight - cmMargin
         if (y < 120) {
-            y = (maxBottom + pageY).toInt() + 48
+            y = screenBottom.toInt() + cmMargin
         }
 
         popup.showAtLocation(binding.root, android.view.Gravity.NO_GRAVITY, x, y)
@@ -628,7 +675,7 @@ class ReaderActivity : AppCompatActivity() {
         }
         
         popupBinding.btnChangeColor.setOnClickListener {
-            val colors = listOf(Color.parseColor("#FBC02D"), Color.parseColor("#4CAF50"), Color.parseColor("#2196F3"), Color.parseColor("#E91E63"), Color.parseColor("#FF9800"))
+            val colors = annotationColors.map { it.first }
             var nextIndex = (colors.indexOf(anno.color) + 1) % colors.size
             if (nextIndex < 0) nextIndex = 0
             val updated = anno.copy(color = colors[nextIndex])
@@ -639,8 +686,10 @@ class ReaderActivity : AppCompatActivity() {
         val pageLayout = binding.pdfView.recyclerView.layoutManager as LinearLayoutManager
         val pageView = pageLayout.findViewByPosition(pageLayout.findFirstVisibleItemPosition())
         
-        val pageX = pageView?.left ?: 0
-        val pageY = pageView?.top ?: 0
+        val location = IntArray(2)
+        pageView?.getLocationInWindow(location)
+        val pageX = location[0]
+        val pageY = location[1]
 
         val screenCenterX = rect.centerX() + pageX
         var x = (screenCenterX - (popupWidth / 2)).toInt()
@@ -649,9 +698,12 @@ class ReaderActivity : AppCompatActivity() {
         if (x < 24) x = 24
         if (x + popupWidth > screenWidth - 24) x = screenWidth - popupWidth - 24
 
-        var y = (rect.top + pageY).toInt() - popupHeight - 48
+        val density = resources.displayMetrics.density
+        val cmMargin = (32 * density).toInt()
+
+        var y = (rect.top + pageY).toInt() - popupHeight - cmMargin
         if (y < 120) {
-            y = (rect.bottom + pageY).toInt() + 48
+            y = (rect.bottom + pageY).toInt() + cmMargin
         }
 
         popup.showAtLocation(binding.root, android.view.Gravity.NO_GRAVITY, x, y)
@@ -823,9 +875,9 @@ class ReaderActivity : AppCompatActivity() {
         private const val EXTRA_URI = "extra_uri"
         private const val EXTRA_PAGE = "extra_page"
 
-        // Pages render at ~view-width resolution; canvas zoom only scales the same
-        // bitmap, so 2.5x keeps text readable without the 3-5x pixelation.
-        private const val MAX_ZOOM_SCALE = 2.5f
+        // Zoom limits per user request (10% to 500%)
+        private const val MIN_ZOOM_SCALE = 0.1f
+        private const val MAX_ZOOM_SCALE = 5.0f
 
         fun launch(context: Context, documentId: Long, initialPage: Int? = null) {
             context.startActivity(

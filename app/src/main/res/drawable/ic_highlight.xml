@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorOnSurface">
+    <!-- marker body -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M20.707,5.826l-2.534,-2.533a1,1 0,0 0,-1.414 0L3.838,16.234 3,21l4.765,-0.838L20.707,7.24a1,1 0,0 0,0 -1.414z" />
+    <!-- base line -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M3,21h18v1H3z" />
+</vector>

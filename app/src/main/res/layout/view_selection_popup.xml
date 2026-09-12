@@ -1,100 +1,98 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  Selection action bar — pill-shaped floating toolbar.
+  Layout (L→R):
+    [Copy icon]  [Highlight icon]  [Underline icon]  │  [Color swatch ▾]
+-->
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    app:cardElevation="12dp"
-    app:cardCornerRadius="16dp"
+    app:cardElevation="16dp"
+    app:cardCornerRadius="28dp"
     app:strokeWidth="0dp"
     app:cardBackgroundColor="?attr/colorSurface">
 
     <LinearLayout
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="12dp">
+        android:layout_height="52dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp">
 
+        <!-- Copy -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_copy"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:contentDescription="Copy"
+            app:icon="@drawable/ic_copy_text"
+            app:iconSize="20dp" />
+
+        <!-- Highlight -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_highlight"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:contentDescription="Highlight"
+            app:icon="@drawable/ic_highlight"
+            app:iconSize="20dp" />
+
+        <!-- Underline -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_underline"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:contentDescription="Underline"
+            app:icon="@drawable/ic_underline"
+            app:iconSize="20dp" />
+
+        <!-- Divider -->
+        <View
+            android:layout_width="1dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
+            android:background="?attr/colorOutline"
+            android:alpha="0.4" />
+
+        <!-- Color picker trigger: swatch circle + chevron -->
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:id="@+id/btn_color_picker"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
             android:orientation="horizontal"
-            android:gravity="center">
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:paddingEnd="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="Pick color">
 
-            <Button
-                android:id="@+id/btn_highlight"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Highlight" />
+            <!-- Color swatch circle -->
+            <View
+                android:id="@+id/color_swatch_indicator"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:background="@drawable/bg_color_swatch" />
 
-            <Button
-                android:id="@+id/btn_underline"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="Underline" />
+            <!-- Chevron -->
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_marginStart="2dp"
+                android:src="@drawable/ic_dropdown_arrow"
+                android:alpha="0.7"
+                app:tint="?attr/colorOnSurface" />
 
-            <Button
-                android:id="@+id/btn_copy"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="Copy" />
         </LinearLayout>
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="12dp"
-            android:gravity="center">
-
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/color_yellow"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                app:cardBackgroundColor="#FBC02D"
-                app:cardCornerRadius="16dp"
-                app:strokeWidth="0dp"
-                android:layout_marginHorizontal="8dp"/>
-                
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/color_green"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                app:cardBackgroundColor="#4CAF50"
-                app:cardCornerRadius="16dp"
-                app:strokeWidth="0dp"
-                android:layout_marginHorizontal="8dp"/>
-
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/color_blue"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                app:cardBackgroundColor="#2196F3"
-                app:cardCornerRadius="16dp"
-                app:strokeWidth="0dp"
-                android:layout_marginHorizontal="8dp"/>
-
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/color_pink"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                app:cardBackgroundColor="#E91E63"
-                app:cardCornerRadius="16dp"
-                app:strokeWidth="0dp"
-                android:layout_marginHorizontal="8dp"/>
-
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/color_orange"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                app:cardBackgroundColor="#FF9800"
-                app:cardCornerRadius="16dp"
-                app:strokeWidth="0dp"
-                android:layout_marginHorizontal="8dp"/>
-        </LinearLayout>
     </LinearLayout>
+
 </com.google.android.material.card.MaterialCardView>

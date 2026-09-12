@@ -41,6 +41,19 @@ class PdfSelectionView @JvmOverloads constructor(
     private var scaleXF = 0f
     private var scaleYF = 0f
 
+    // Zoom/pan state from PinchZoomRecyclerView – kept in sync by ReaderActivity.
+    // Used to inverse-transform touches and forward-transform reported rects so they
+    // are always in true screen-relative coordinates regardless of zoom level.
+    private var zoomScale = 1f
+    private var panX = 0f
+    private var panY = 0f
+
+    fun setZoomState(scale: Float, px: Float, py: Float) {
+        zoomScale = scale
+        panX = px
+        panY = py
+    }
+
     private var selectionStartIdx = -1
     private var selectionEndIdx = -1
 
@@ -167,16 +180,24 @@ class PdfSelectionView @JvmOverloads constructor(
     }
 
     private fun isTouchOnHandle(x: Float, y: Float, handleCenter: PointF): Boolean {
-        val dx = x - handleCenter.x
-        val dy = y - handleCenter.y
+        val vx = toViewX(x)
+        val vy = toViewY(y)
+        val dx = vx - handleCenter.x
+        val dy = vy - handleCenter.y
         return dx * dx + dy * dy <= handleTouchRadius * handleTouchRadius
     }
+
+    /** Converts a raw touch x (in PdfSelectionView local space) to unzoomed view-local x. */
+    private fun toViewX(x: Float) = if (zoomScale > 0f) (x - panX) / zoomScale else x
+    /** Converts a raw touch y (in PdfSelectionView local space) to unzoomed view-local y. */
+    private fun toViewY(y: Float) = if (zoomScale > 0f) (y - panY) / zoomScale else y
 
     private fun findClosestCharIndexAt(x: Float, y: Float): Int {
         val data = pageTextData ?: return -1
         if (scaleXF <= 0f || scaleYF <= 0f) return -1
-        val pdfX = x / scaleXF
-        val pdfY = y / scaleYF
+        // Inverse-transform: screen touch → unscaled view-local → PDF coords
+        val pdfX = toViewX(x) / scaleXF
+        val pdfY = toViewY(y) / scaleYF
         
         var closestIdx = -1
         var minDistance = Float.MAX_VALUE
@@ -188,9 +209,9 @@ class PdfSelectionView @JvmOverloads constructor(
             val dy = maxOf(0f, maxOf(bounds.top - pdfY, pdfY - bounds.bottom))
             
             // heavily penalize vertical distance so we snap to the nearest line first
-            val dist = dx * dx + (dy * dy * 5f)
+            val dist = dx * dx + (dy * dy * 25f)
             
-            if (dist < minDistance && dy < 30f) { // only snap if reasonably close vertically
+            if (dist < minDistance) {
                 minDistance = dist
                 closestIdx = i
             }
@@ -200,8 +221,8 @@ class PdfSelectionView @JvmOverloads constructor(
 
     private fun findAnnotationAt(x: Float, y: Float): PdfAnnotation? {
         if (scaleXF <= 0f || scaleYF <= 0f) return null
-        val pdfX = x / scaleXF
-        val pdfY = y / scaleYF
+        val pdfX = toViewX(x) / scaleXF
+        val pdfY = toViewY(y) / scaleYF
         for (anno in annotations) {
             val rects = parseRects(anno.rectsJson)
             for (rect in rects) {
@@ -223,7 +244,7 @@ class PdfSelectionView @JvmOverloads constructor(
             val prev = data.chars[start - 1]
             if (prev.unicode.isBlank()) break
             if (abs(curr.bounds.centerY() - prev.bounds.centerY()) > charHeight * 0.5f) break
-            if (curr.bounds.left - prev.bounds.right > charHeight * 0.3f) break
+            if (curr.bounds.left - prev.bounds.right > charHeight * 0.12f) break
             start--
         }
 
@@ -232,7 +253,7 @@ class PdfSelectionView @JvmOverloads constructor(
             val next = data.chars[end + 1]
             if (next.unicode.isBlank()) break
             if (abs(next.bounds.centerY() - curr.bounds.centerY()) > charHeight * 0.5f) break
-            if (next.bounds.left - curr.bounds.right > charHeight * 0.3f) break
+            if (next.bounds.left - curr.bounds.right > charHeight * 0.12f) break
             end++
         }
 
@@ -256,6 +277,10 @@ class PdfSelectionView @JvmOverloads constructor(
             listener?.onSelectionChanged(false, null, null, false)
             return
         }
+        if (isDragging) {
+            listener?.onSelectionChanged(true, emptyList(), "", true)
+            return
+        }
         val data = pageTextData ?: return
         val rawRects = mutableListOf<RectF>()
         val sb = StringBuilder()
@@ -270,7 +295,7 @@ class PdfSelectionView @JvmOverloads constructor(
                 
                 if (abs(curr.bounds.centerY() - prev.bounds.centerY()) > charHeight * 0.5f) {
                     sb.append("\n")
-                } else if (curr.bounds.left - prev.bounds.right > charHeight * 0.2f) {
+                } else if (curr.bounds.left - prev.bounds.right > charHeight * 0.08f) {
                     sb.append(" ")
                 }
             }
