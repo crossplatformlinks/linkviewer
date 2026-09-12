@@ -33,10 +33,6 @@ class BrowserDialogFragment : DialogFragment() {
     private lateinit var bookmarkDb: BrowserBookmarkDb
     private lateinit var prefs: BrowserPrefs
 
-    private var sessionAdsBlocked = 0
-    private var sessionYtAdsBlocked = 0
-    private lateinit var shortcutAdapter: ShortcutAdapter
-    private lateinit var homeHistoryAdapter: HistoryAdapter
     private lateinit var tabAdapter: TabAdapter
 
     // Tab state
@@ -92,9 +88,6 @@ class BrowserDialogFragment : DialogFragment() {
             addNewTab(arguments?.getString(EXTRA_URL), isPrivate = false)
         } else {
             showTab(currentTabIndex)
-        }
-
-        updateStats()
     }
 
     override fun onStart() {
@@ -184,23 +177,26 @@ class BrowserDialogFragment : DialogFragment() {
 
     // ── Home screen ──────────────────────────────────────────────────────────
     private fun setupHomeScreen() {
-        shortcutAdapter = ShortcutAdapter(
-            onShortcutClick = { navigateTo(it.url) },
-            onAddClick = {}
-        )
-        binding.shortcutRecycler.layoutManager = androidx.recyclerview.widget.GridLayoutManager(requireContext(), 4)
-        binding.shortcutRecycler.adapter = shortcutAdapter
-        shortcutAdapter.submitList(ShortcutAdapter.DEFAULT_SHORTCUTS)
-
-        homeHistoryAdapter = HistoryAdapter { entry -> navigateTo(entry.url) }
-        binding.historyRecycler.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(requireContext())
-        binding.historyRecycler.adapter = homeHistoryAdapter
-        refreshHomeHistory()
+        binding.urlInputHome.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_SEARCH) {
+                val raw = binding.urlInputHome.text.toString().trim()
+                if (raw.isNotEmpty()) {
+                    val url = when {
+                        raw.startsWith("http://") || raw.startsWith("https://") -> raw
+                        raw.contains(".") && !raw.contains(" ") -> "https://$raw"
+                        else -> prefs.buildSearchUrl(raw)
+                    }
+                    navigateTo(url)
+                    val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                    imm.hideSoftInputFromWindow(binding.urlInputHome.windowToken, 0)
+                }
+                true
+            } else false
+        }
     }
 
     private fun refreshHomeHistory() {
-        val entries = historyDb.getRecent(10)
-        homeHistoryAdapter.submitList(entries)
+        // No-op for the new home screen design
     }
 
     // ── Tab Management ───────────────────────────────────────────────────────
@@ -394,14 +390,8 @@ class BrowserDialogFragment : DialogFragment() {
                     if (AdBlocker.isAdOrTracker(url)) {
                         val isYt = url.contains("youtube.com") || url.contains("googlevideo.com")
                         activity?.runOnUiThread {
-                            if (isYt) {
-                                sessionYtAdsBlocked++
-                                prefs.ytAdsBlockedCount++
-                            } else {
-                                sessionAdsBlocked++
-                                prefs.adsBlockedCount++
-                            }
-                            updateStats()
+                            if (isYt) prefs.ytAdsBlockedCount++
+                            else prefs.adsBlockedCount++
                         }
                         return WebResourceResponse("text/plain", "UTF-8", null)
                     }
@@ -511,16 +501,7 @@ class BrowserDialogFragment : DialogFragment() {
         binding.btnForward.alpha = if (canForward) 1f else 0.3f
     }
 
-    private fun updateStats() {
-        binding.statAds.text = prefs.adsBlockedCount.toString()
-        binding.statYt.text = prefs.ytAdsBlockedCount.toString()
-        val timeSaved = (prefs.adsBlockedCount * 0.3 + prefs.ytAdsBlockedCount * 15.0)
-        binding.statTime.text = when {
-            timeSaved >= 3600 -> "%.1fh".format(timeSaved / 3600)
-            timeSaved >= 60 -> "%.0fm".format(timeSaved / 60)
-            else -> "%.0fs".format(timeSaved)
-        }
-    }
+
 
     private fun showBrowserMenu() {
         val sheet = BrowserMenuBottomSheet()

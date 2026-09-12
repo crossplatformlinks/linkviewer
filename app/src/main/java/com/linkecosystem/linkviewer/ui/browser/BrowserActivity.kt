@@ -30,10 +30,6 @@ class BrowserActivity : AppCompatActivity() {
     private lateinit var historyDb: BrowserHistoryDb
     private lateinit var bookmarkDb: BrowserBookmarkDb
     private lateinit var prefs: BrowserPrefs
-    private var sessionAdsBlocked = 0
-    private var sessionYtAdsBlocked = 0
-    private lateinit var shortcutAdapter: ShortcutAdapter
-    private lateinit var homeHistoryAdapter: HistoryAdapter
 
     companion object {
         const val EXTRA_URL = "extra_url"
@@ -52,7 +48,6 @@ class BrowserActivity : AppCompatActivity() {
         AdBlocker.isYtAdBlockEnabled    = prefs.blockYtAds
         AdBlocker.isTrackerBlockEnabled = prefs.blockTrackers
 
-        updateStats()
         setupWebView()
         setupInteractions()
         setupHomeScreen()
@@ -64,27 +59,26 @@ class BrowserActivity : AppCompatActivity() {
     // ── Home screen ──────────────────────────────────────────────────────────
 
     private fun setupHomeScreen() {
-        shortcutAdapter = ShortcutAdapter(
-            onShortcutClick = { navigateTo(it.url) },
-            onAddClick      = { /* TODO: add custom shortcut dialog */ }
-        )
-        binding.shortcutRecycler.apply {
-            layoutManager = androidx.recyclerview.widget.GridLayoutManager(this@BrowserActivity, 4)
-            adapter = shortcutAdapter
+        binding.urlInputHome.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_SEARCH) {
+                val raw = binding.urlInputHome.text.toString().trim()
+                if (raw.isNotEmpty()) {
+                    val url = when {
+                        raw.startsWith("http://") || raw.startsWith("https://") -> raw
+                        raw.contains(".") && !raw.contains(" ") -> "https://$raw"
+                        else -> prefs.buildSearchUrl(raw)
+                    }
+                    navigateTo(url)
+                    val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                    imm.hideSoftInputFromWindow(binding.urlInputHome.windowToken, 0)
+                }
+                true
+            } else false
         }
-        shortcutAdapter.submitList(ShortcutAdapter.DEFAULT_SHORTCUTS)
-
-        homeHistoryAdapter = HistoryAdapter { entry -> navigateTo(entry.url) }
-        binding.historyRecycler.apply {
-            layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@BrowserActivity)
-            adapter = homeHistoryAdapter
-        }
-        refreshHomeHistory()
     }
 
     private fun refreshHomeHistory() {
-        val entries = historyDb.getRecent(10)
-        homeHistoryAdapter.submitList(entries)
+        // No-op for the new home screen design
     }
 
     // ── Navigation ───────────────────────────────────────────────────────────
@@ -142,14 +136,8 @@ class BrowserActivity : AppCompatActivity() {
                     if (AdBlocker.isAdOrTracker(url)) {
                         val isYt = url.contains("youtube.com") || url.contains("googlevideo.com")
                         runOnUiThread {
-                            if (isYt) {
-                                sessionYtAdsBlocked++
-                                prefs.ytAdsBlockedCount++
-                            } else {
-                                sessionAdsBlocked++
-                                prefs.adsBlockedCount++
-                            }
-                            updateStats()
+                            if (isYt) prefs.ytAdsBlockedCount++
+                            else prefs.adsBlockedCount++
                         }
                         return WebResourceResponse("text/plain", "UTF-8", null)
                     }
@@ -235,19 +223,6 @@ class BrowserActivity : AppCompatActivity() {
                 Toast.makeText(this, "Bookmarked", Toast.LENGTH_SHORT).show()
             }
             updateBookmarkIcon(url)
-        }
-    }
-
-    // ── Stats ─────────────────────────────────────────────────────────────────
-
-    private fun updateStats() {
-        binding.statAds.text  = prefs.adsBlockedCount.toString()
-        binding.statYt.text   = prefs.ytAdsBlockedCount.toString()
-        val timeSaved = (prefs.adsBlockedCount * 0.3 + prefs.ytAdsBlockedCount * 15.0)
-        binding.statTime.text = when {
-            timeSaved >= 3600 -> "%.1fh".format(timeSaved / 3600)
-            timeSaved >= 60   -> "%.0fm".format(timeSaved / 60)
-            else              -> "%.0fs".format(timeSaved)
         }
     }
 
