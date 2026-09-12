@@ -88,6 +88,7 @@ class BrowserDialogFragment : DialogFragment() {
             addNewTab(arguments?.getString(EXTRA_URL), isPrivate = false)
         } else {
             showTab(currentTabIndex)
+        }
     }
 
     override fun onStart() {
@@ -458,7 +459,16 @@ class BrowserDialogFragment : DialogFragment() {
         }
 
         binding.btnMenu.setOnClickListener { showBrowserMenu() }
+        binding.btnNavMenu.setOnClickListener { showBrowserMenu() }
         binding.btnRefresh.setOnClickListener { currentWebView()?.reload() }
+
+        binding.btnDownloads.setOnClickListener {
+            try {
+                startActivity(android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS))
+            } catch (e: Exception) {
+                Toast.makeText(requireContext(), "Downloads app not available", Toast.LENGTH_SHORT).show()
+            }
+        }
 
         binding.tabCount.setOnClickListener {
             if (!::tabAdapter.isInitialized) setupTabSwitcher()

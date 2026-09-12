@@ -42,6 +42,12 @@ class MainActivity : AppCompatActivity() {
         handleExternalPdfIntent(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        val prefs = com.linkecosystem.linkviewer.ui.browser.BrowserPrefs(this)
+        binding.fabBrowser.visibility = if (prefs.showFab) android.view.View.VISIBLE else android.view.View.GONE
+    }
+
     // ── In-app floating browser button ────────────────────────────────────────
 
     private fun setupBrowserFab() {
@@ -108,7 +114,7 @@ class MainActivity : AppCompatActivity() {
         val tag = com.linkecosystem.linkviewer.ui.browser.BrowserDialogFragment.TAG
         val existing = supportFragmentManager.findFragmentByTag(tag)
             as? com.linkecosystem.linkviewer.ui.browser.BrowserDialogFragment
-        binding.fabBrowser.visibility = android.view.View.GONE
+        
         if (existing != null && existing.isAdded) {
             existing.restoreFromMinimize(url)
         } else {

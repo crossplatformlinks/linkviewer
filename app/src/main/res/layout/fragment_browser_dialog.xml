@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout
-    android:background="@drawable/bg_elevated_md"
+    android:background="@drawable/bg_browser_window"
     android:elevation="4dp"
     android:clipToOutline="true"
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -39,7 +39,7 @@
                 android:layout_height="34dp"
                 android:background="@drawable/bg_surface_2"
                 android:src="@drawable/ic_chevron_down"
-                app:tint="@color/text_dim" />
+                app:tint="@color/accent" />
 
             <!-- Address pill: shield → URL → refresh -->
             <LinearLayout
@@ -97,7 +97,7 @@
                 android:fontFamily="@font/jetbrains_mono"
                 android:gravity="center"
                 android:text="1"
-                android:textColor="@color/text_dim"
+                android:textColor="@color/accent"
                 android:textSize="11sp" />
 
             <!-- Overflow menu -->
@@ -121,6 +121,15 @@
 
         </LinearLayout>
 
+        <View
+            android:id="@+id/header_divider"
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:background="#24FF6600"
+            app:layout_constraintTop_toBottomOf="@id/header_row"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent" />
+
         <!-- Page progress bar -->
         <ProgressBar
             android:id="@+id/page_progress"
@@ -140,7 +149,7 @@
             android:id="@+id/content_area"
             android:layout_width="0dp"
             android:layout_height="0dp"
-            app:layout_constraintBottom_toTopOf="@id/bottom_nav"
+            app:layout_constraintBottom_toTopOf="@+id/bottom_nav_divider"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/page_progress">
@@ -221,6 +230,15 @@
 
         </FrameLayout>
 
+        <View
+            android:id="@+id/bottom_nav_divider"
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:background="#24FF6600"
+            app:layout_constraintBottom_toTopOf="@id/bottom_nav"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent" />
+
         <!-- ── Bottom navigation ─────────────────────────────────────────── -->
         <LinearLayout
             android:id="@+id/bottom_nav"
@@ -229,10 +247,10 @@
             android:background="#0A0A0A"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="22dp"
-            android:paddingEnd="22dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent">
@@ -270,6 +288,32 @@
                 android:background="@null"
                 android:src="@drawable/ic_home"
                 app:tint="@color/accent" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+
+            <ImageButton
+                android:id="@+id/btn_downloads"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:background="@null"
+                android:src="@drawable/ic_download"
+                app:tint="@color/text_dim" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+
+            <ImageButton
+                android:id="@+id/btn_nav_menu"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:background="@null"
+                android:src="@drawable/ic_menu"
+                app:tint="@color/text_dim" />
 
         </LinearLayout>
 
