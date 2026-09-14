@@ -188,13 +188,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
     override fun onSaveInstanceState(outState: Bundle) {
-        // Proactively dismiss the browser dialog so the FragmentManager never
-        // tries to restore it after process death. WebViews are not Parcelable
-        // and the restored fragment would have no tab state, causing a crash.
-        val tag = com.linkecosystem.linkviewer.ui.browser.BrowserDialogFragment.TAG
-        (supportFragmentManager.findFragmentByTag(tag)
-            as? com.linkecosystem.linkviewer.ui.browser.BrowserDialogFragment)
-            ?.dismissAllowingStateLoss()
         super.onSaveInstanceState(outState)
     }
 }

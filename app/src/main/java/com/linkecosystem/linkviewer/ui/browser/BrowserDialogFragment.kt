@@ -18,7 +18,6 @@ import androidx.fragment.app.DialogFragment
 import com.linkecosystem.linkviewer.MainActivity
 import com.linkecosystem.linkviewer.R
 import com.linkecosystem.linkviewer.databinding.FragmentBrowserDialogBinding
-import com.linkecosystem.linkviewer.databinding.OverlayBrowserMenuBinding
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -29,9 +28,6 @@ class BrowserDialogFragment : DialogFragment() {
 
     private var _binding: FragmentBrowserDialogBinding? = null
     private val binding get() = _binding!!
-
-    private var _menuBinding: OverlayBrowserMenuBinding? = null
-    private val menuBinding get() = _menuBinding!!
 
     private lateinit var historyDb: BrowserHistoryDb
     private lateinit var bookmarkDb: BrowserBookmarkDb
@@ -79,7 +75,6 @@ class BrowserDialogFragment : DialogFragment() {
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {
         _binding = FragmentBrowserDialogBinding.inflate(inflater, container, false)
-        _menuBinding = OverlayBrowserMenuBinding.bind(binding.menuOverlay)
         return binding.root
     }
 
@@ -593,29 +588,30 @@ class BrowserDialogFragment : DialogFragment() {
 
     // ── Fix #5: In-modal menu overlay ────────────────────────────────────────
     private fun setupMenuOverlay() {
-        menuBinding.menuScrim.setOnClickListener { hideMenuOverlay() }
+        val menu = binding.menuOverlay
+        menu.menuScrim.setOnClickListener { hideMenuOverlay() }
 
-        menuBinding.itemNewTab.setOnClickListener {
+        menu.itemNewTab.setOnClickListener {
             hideMenuOverlay()
             addNewTab(null, false)
         }
-        menuBinding.itemBookmarks.setOnClickListener {
+        menu.itemBookmarks.setOnClickListener {
             hideMenuOverlay()
             showDestination(BrowserBookmarksFragment())
         }
-        menuBinding.itemHistory.setOnClickListener {
+        menu.itemHistory.setOnClickListener {
             hideMenuOverlay()
             showDestination(BrowserHistoryFragment())
         }
-        menuBinding.itemDownloads.setOnClickListener {
+        menu.itemDownloads.setOnClickListener {
             hideMenuOverlay()
             showDestination(BrowserDownloadsFragment())
         }
-        menuBinding.itemFindInPage.setOnClickListener {
+        menu.itemFindInPage.setOnClickListener {
             hideMenuOverlay()
             currentWebView()?.showFindDialog("", true)
         }
-        menuBinding.itemDesktopSite.setOnClickListener {
+        menu.itemDesktopSite.setOnClickListener {
             hideMenuOverlay()
             val wv = currentWebView() ?: return@setOnClickListener
             val ws = wv.settings
@@ -624,22 +620,22 @@ class BrowserDialogFragment : DialogFragment() {
                 "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
             wv.reload()
         }
-        menuBinding.itemSettings.setOnClickListener {
+        menu.itemSettings.setOnClickListener {
             hideMenuOverlay()
             showDestination(BrowserSettingsFragment())
         }
-        menuBinding.itemPrivateTab.setOnClickListener {
+        menu.itemPrivateTab.setOnClickListener {
             hideMenuOverlay()
             addNewTab(null, true)
         }
     }
 
     private fun showMenuOverlay() {
-        binding.menuOverlay.isVisible = true
+        binding.menuOverlay.root.isVisible = true
     }
 
     private fun hideMenuOverlay() {
-        binding.menuOverlay.isVisible = false
+        binding.menuOverlay.root.isVisible = false
     }
 
     // ── Fix #5: Destination fragment container (inside modal) ─────────────────
@@ -689,6 +685,5 @@ class BrowserDialogFragment : DialogFragment() {
             currentTabIndex = -1
         }
         _binding = null
-        _menuBinding = null
     }
 }
