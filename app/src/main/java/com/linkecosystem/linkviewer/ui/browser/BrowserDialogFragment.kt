@@ -1,14 +1,13 @@
 package com.linkecosystem.linkviewer.ui.browser
 
 import android.annotation.SuppressLint
-import android.app.DownloadManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.net.Uri
 import android.os.Bundle
-import android.os.Environment
+import android.os.Message
 import android.view.*
 import android.view.inputmethod.EditorInfo
 import android.webkit.*
@@ -18,24 +17,30 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.DialogFragment
 import com.linkecosystem.linkviewer.MainActivity
 import com.linkecosystem.linkviewer.R
-import com.linkecosystem.linkviewer.ads.Ads
 import com.linkecosystem.linkviewer.databinding.FragmentBrowserDialogBinding
-import kotlin.math.abs
+import com.linkecosystem.linkviewer.databinding.OverlayBrowserMenuBinding
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlin.math.max
-import kotlin.math.min
 
 class BrowserDialogFragment : DialogFragment() {
 
     private var _binding: FragmentBrowserDialogBinding? = null
     private val binding get() = _binding!!
 
+    private var _menuBinding: OverlayBrowserMenuBinding? = null
+    private val menuBinding get() = _menuBinding!!
+
     private lateinit var historyDb: BrowserHistoryDb
     private lateinit var bookmarkDb: BrowserBookmarkDb
+    private lateinit var downloadDb: BrowserDownloadDb
     private lateinit var prefs: BrowserPrefs
 
     private lateinit var tabAdapter: TabAdapter
 
-    // Tab state
+    // Tab state — these must survive hide/show cycles (minimize = hide, not destroy)
     private val tabs = mutableListOf<BrowserTab>()
     private var currentTabIndex = -1
 
@@ -59,13 +64,14 @@ class BrowserDialogFragment : DialogFragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setStyle(STYLE_NO_TITLE, R.style.BrowserDialogTheme)
-        
-        historyDb = BrowserHistoryDb(requireContext())
+
+        historyDb  = BrowserHistoryDb(requireContext())
         bookmarkDb = BrowserBookmarkDb(requireContext())
-        prefs = BrowserPrefs(requireContext())
-        
-        AdBlocker.isAdBlockEnabled = prefs.blockAds
-        AdBlocker.isYtAdBlockEnabled = prefs.blockYtAds
+        downloadDb = BrowserDownloadDb(requireContext())
+        prefs      = BrowserPrefs(requireContext())
+
+        AdBlocker.isAdBlockEnabled      = prefs.blockAds
+        AdBlocker.isYtAdBlockEnabled    = prefs.blockYtAds
         AdBlocker.isTrackerBlockEnabled = prefs.blockTrackers
     }
 
@@ -73,16 +79,24 @@ class BrowserDialogFragment : DialogFragment() {
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {
         _binding = FragmentBrowserDialogBinding.inflate(inflater, container, false)
+        _menuBinding = OverlayBrowserMenuBinding.bind(binding.menuOverlay)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        
-        
+
         setupHomeScreen()
         setupInteractions()
+        setupMenuOverlay()
         setupResizeHandle()
+
+        // Auto-hide destination_container when its back stack empties
+        childFragmentManager.addOnBackStackChangedListener {
+            if (childFragmentManager.backStackEntryCount == 0) {
+                binding.destinationContainer.isVisible = false
+            }
+        }
 
         if (tabs.isEmpty()) {
             addNewTab(arguments?.getString(EXTRA_URL), isPrivate = false)
@@ -94,19 +108,19 @@ class BrowserDialogFragment : DialogFragment() {
     override fun onStart() {
         super.onStart()
         val window = dialog?.window ?: return
-        
+
         val displayMetrics = resources.displayMetrics
         val screenW = displayMetrics.widthPixels
         val screenH = displayMetrics.heightPixels
 
         val w = if (sessionWidthPx > 0) sessionWidthPx else (screenW * 0.90).toInt()
         val h = if (sessionHeightPx > 0) sessionHeightPx else (screenH * 0.75).toInt()
-        
+
         window.setLayout(w, h)
         window.setGravity(Gravity.CENTER)
     }
 
-    // ── Resizing ─────────────────────────────────────────────────────────────
+    // ── Resize ────────────────────────────────────────────────────────────────
     @SuppressLint("ClickableViewAccessibility")
     private fun setupResizeHandle() {
         var isResizing = false
@@ -121,12 +135,11 @@ class BrowserDialogFragment : DialogFragment() {
 
         binding.resizeHandle.setOnTouchListener { _, event ->
             val window = dialog?.window ?: return@setOnTouchListener false
-            
+
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     isResizing = true
-                    startX = event.rawX
-                    startY = event.rawY
+                    startX = event.rawX; startY = event.rawY
                     startW = window.attributes.width
                     startH = window.attributes.height
                     true
@@ -135,12 +148,8 @@ class BrowserDialogFragment : DialogFragment() {
                     if (isResizing) {
                         val dx = event.rawX - startX
                         val dy = event.rawY - startY
-                        
-                        // Handle resizing from bottom-right (center anchored means both sides grow)
-                        // If dialog is centered, dx increases width by 2*dx.
                         val newW = (startW + dx * 2).toInt().coerceIn(minW, maxW)
                         val newH = (startH + dy * 2).toInt().coerceIn(minH, maxH)
-                        
                         window.setLayout(newW, newH)
                     }
                     true
@@ -158,17 +167,22 @@ class BrowserDialogFragment : DialogFragment() {
         }
     }
 
+    // ── Minimize / Close ─────────────────────────────────────────────────────
+    //
+    // IMPORTANT: minimize() must ONLY hide the dialog window — it must NOT
+    // destroy the fragment, tabs, or WebViews. The fragment remains attached
+    // and alive; only the window surface is hidden. Calling dismiss() or
+    // dismissAllowingStateLoss() here would be wrong; only closeBrowser() does that.
+    //
     fun restoreFromMinimize(url: String?) {
         dialog?.show()
-        if (url != null) {
-            addNewTab(url, false)
-        }
+        if (url != null) addNewTab(url, false)
     }
 
     private fun minimize() {
-        val ma = activity as? com.linkecosystem.linkviewer.MainActivity
+        val ma = activity as? MainActivity
         ma?.onBrowserMinimized()
-        dialog?.hide()
+        dialog?.hide()          // hides window only — fragment + tabs stay alive
     }
 
     private fun closeBrowser() {
@@ -182,49 +196,46 @@ class BrowserDialogFragment : DialogFragment() {
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_SEARCH) {
                 val raw = binding.urlInputHome.text.toString().trim()
                 if (raw.isNotEmpty()) {
-                    val url = when {
-                        raw.startsWith("http://") || raw.startsWith("https://") -> raw
-                        raw.contains(".") && !raw.contains(" ") -> "https://$raw"
-                        else -> prefs.buildSearchUrl(raw)
-                    }
+                    val url = resolveUrl(raw)
                     navigateTo(url)
-                    val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-                    imm.hideSoftInputFromWindow(binding.urlInputHome.windowToken, 0)
+                    hideKeyboard(binding.urlInputHome)
                 }
                 true
             } else false
         }
     }
 
-    private fun refreshHomeHistory() {
-        // No-op for the new home screen design
+    private fun resolveUrl(raw: String) = when {
+        raw.startsWith("http://") || raw.startsWith("https://") -> raw
+        raw.contains(".") && !raw.contains(" ")                 -> "https://$raw"
+        else                                                     -> prefs.buildSearchUrl(raw)
+    }
+
+    private fun hideKeyboard(v: View) {
+        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        imm.hideSoftInputFromWindow(v.windowToken, 0)
     }
 
     // ── Tab Management ───────────────────────────────────────────────────────
     private fun addNewTab(url: String?, isPrivate: Boolean) {
         val wv = WebView(requireContext())
         setupWebView(wv, isPrivate)
-        
+
         val tab = BrowserTab(
-            webView = wv,
+            webView  = wv,
             isPrivate = isPrivate,
-            title = "New Tab",
-            url = url ?: ""
+            title    = "New Tab",
+            url      = url ?: ""
         )
         tabs.add(tab)
-        val index = tabs.size - 1
-        showTab(index)
-        
-        if (url != null) {
-            wv.loadUrl(url)
-        }
-        
+        showTab(tabs.size - 1)
+        if (url != null) wv.loadUrl(url)
         updateTabSwitcherUi()
     }
 
     private fun showTab(index: Int) {
         if (index < 0 || index >= tabs.size) return
-        
+
         // Capture thumbnail of outgoing tab
         if (currentTabIndex >= 0 && currentTabIndex < tabs.size) {
             val oldWv = tabs[currentTabIndex].webView
@@ -234,40 +245,33 @@ class BrowserDialogFragment : DialogFragment() {
                 tabs[currentTabIndex].thumbnail = bm
             }
         }
-        
+
         currentTabIndex = index
         val tab = tabs[currentTabIndex]
-        
-        binding.contentArea.removeView(binding.webview)
-        
-        // Replace webview in layout (we reuse the id so bindings keep working if we were to look it up, 
-        // but here we just manually insert it)
+
         val parent = binding.contentArea
-        // Remove any existing webviews from parent
         for (i in 0 until parent.childCount) {
             val child = parent.getChildAt(i)
-            if (child is WebView) {
-                parent.removeView(child)
-            }
+            if (child is WebView) parent.removeView(child)
         }
-        
+
         tab.webView.id = R.id.webview
         tab.webView.layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, 
+            FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         )
-        parent.addView(tab.webView, 1) // Add behind overlay but above scrollview
-        
+        parent.addView(tab.webView, 1) // behind overlays
+
         if (tab.url.isEmpty()) {
-            tab.webView.isVisible = false
+            tab.webView.isVisible   = false
             binding.homeLayout.isVisible = true
             binding.urlInput.setText("")
         } else {
-            tab.webView.isVisible = true
+            tab.webView.isVisible   = true
             binding.homeLayout.isVisible = false
             binding.urlInput.setText(tab.url)
         }
-        
+
         updateNavButtons()
         binding.tabCount.text = tabs.size.toString()
     }
@@ -276,50 +280,44 @@ class BrowserDialogFragment : DialogFragment() {
         if (index < 0 || index >= tabs.size) return
         val tab = tabs.removeAt(index)
         tab.webView.destroy()
-        
-        if (tabs.isEmpty()) {
-            closeBrowser()
-            return
-        }
-        
+
+        if (tabs.isEmpty()) { closeBrowser(); return }
+
         if (currentTabIndex == index) {
             currentTabIndex = max(0, currentTabIndex - 1)
             showTab(currentTabIndex)
         } else if (currentTabIndex > index) {
             currentTabIndex--
         }
-        
-        // Cleanup private data if last private tab closed
+
         if (tab.isPrivate && tabs.none { it.isPrivate }) {
             WebStorage.getInstance().deleteAllData()
         }
-        
         updateTabSwitcherUi()
     }
 
     // ── Tab Switcher UI ──────────────────────────────────────────────────────
     private fun setupTabSwitcher() {
         tabAdapter = TabAdapter(
-            tabs = tabs,
+            tabs         = tabs,
             currentIndex = currentTabIndex,
             onTabSelected = { idx ->
                 binding.tabSwitcherOverlay.root.isVisible = false
                 showTab(idx)
             },
-            onTabClosed = { idx ->
-                closeTab(idx)
-            }
+            onTabClosed = { idx -> closeTab(idx) }
         )
-        
-        val overlayBinding = com.linkecosystem.linkviewer.databinding.OverlayTabSwitcherBinding.bind(binding.tabSwitcherOverlay.root)
-        overlayBinding.tabsGrid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(requireContext(), 2)
+
+        val overlayBinding = com.linkecosystem.linkviewer.databinding.OverlayTabSwitcherBinding
+            .bind(binding.tabSwitcherOverlay.root)
+        overlayBinding.tabsGrid.layoutManager =
+            androidx.recyclerview.widget.GridLayoutManager(requireContext(), 2)
         overlayBinding.tabsGrid.adapter = tabAdapter
-        
+
         overlayBinding.btnNewTab.setOnClickListener {
             binding.tabSwitcherOverlay.root.isVisible = false
             addNewTab(null, false)
         }
-        
         overlayBinding.btnNewPrivateTab.setOnClickListener {
             binding.tabSwitcherOverlay.root.isVisible = false
             addNewTab(null, true)
@@ -328,9 +326,7 @@ class BrowserDialogFragment : DialogFragment() {
 
     @SuppressLint("NotifyDataSetChanged")
     private fun updateTabSwitcherUi() {
-        if (::tabAdapter.isInitialized) {
-            tabAdapter.notifyDataSetChanged()
-        }
+        if (::tabAdapter.isInitialized) tabAdapter.notifyDataSetChanged()
     }
 
     // ── WebView ──────────────────────────────────────────────────────────────
@@ -339,33 +335,61 @@ class BrowserDialogFragment : DialogFragment() {
         wv.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = !isPrivate
-            databaseEnabled = !isPrivate
+            databaseEnabled   = !isPrivate
+            // Required for window.open() / target="_blank" support
+            setSupportMultipleWindows(true)
+            javaScriptCanOpenWindowsAutomatically = true
         }
 
-        if (isPrivate) {
-            CookieManager.getInstance().setAcceptCookie(false)
-        } else {
-            CookieManager.getInstance().setAcceptCookie(true)
-        }
+        CookieManager.getInstance().setAcceptCookie(!isPrivate)
 
+        // ── ChromeClient (progress, title, new windows) ───────────────────
         wv.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 if (currentTab()?.webView == view) {
-                    binding.pageProgress.progress = newProgress
+                    binding.pageProgress.progress  = newProgress
                     binding.pageProgress.isVisible = newProgress < 100
                 }
             }
+
             override fun onReceivedTitle(view: WebView?, title: String?) {
                 tabs.find { it.webView == view }?.title = title ?: "New Tab"
                 if (binding.tabSwitcherOverlay.root.isVisible) updateTabSwitcherUi()
             }
+
+            // ── Fix #2: handle window.open() / target="_blank" ────────────
+            override fun onCreateWindow(
+                view: WebView?, isDialog: Boolean, isUserGesture: Boolean,
+                resultMsg: Message?
+            ): Boolean {
+                val newWv = WebView(requireContext())
+                setupWebView(newWv, isPrivate)
+                val tab = BrowserTab(webView = newWv, isPrivate = isPrivate, title = "New Tab", url = "")
+                tabs.add(tab)
+                updateTabSwitcherUi()
+                binding.tabCount.text = tabs.size.toString()
+
+                // Wire up the new window transport
+                val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                transport.webView = newWv
+                resultMsg.sendToTarget()
+
+                // Switch to the new tab immediately
+                showTab(tabs.size - 1)
+                return true
+            }
+
+            override fun onCloseWindow(window: WebView?) {
+                val idx = tabs.indexOfFirst { it.webView == window }
+                if (idx >= 0) closeTab(idx)
+            }
         }
 
+        // ── WebViewClient (page events, ad-blocking) ──────────────────────
         wv.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 val tab = tabs.find { it.webView == view } ?: return
                 tab.url = url ?: ""
-                
                 if (currentTab() == tab) {
                     binding.urlInput.setText(url)
                     binding.pageProgress.isVisible = true
@@ -376,23 +400,21 @@ class BrowserDialogFragment : DialogFragment() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 val tab = tabs.find { it.webView == view } ?: return
                 tab.url = url ?: ""
-                
                 if (currentTab() == tab) {
                     binding.pageProgress.isVisible = false
-                    if (!isPrivate && url != null) {
-                        historyDb.insert(url, view?.title ?: url)
-                    }
+                    if (!isPrivate && url != null) historyDb.insert(url, view?.title ?: url)
                     updateNavButtons()
                 }
             }
 
-            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+            override fun shouldInterceptRequest(
+                view: WebView?, request: WebResourceRequest?
+            ): WebResourceResponse? {
                 request?.url?.toString()?.let { url ->
                     if (AdBlocker.isAdOrTracker(url)) {
                         val isYt = url.contains("youtube.com") || url.contains("googlevideo.com")
                         activity?.runOnUiThread {
-                            if (isYt) prefs.ytAdsBlockedCount++
-                            else prefs.adsBlockedCount++
+                            if (isYt) prefs.ytAdsBlockedCount++ else prefs.adsBlockedCount++
                         }
                         return WebResourceResponse("text/plain", "UTF-8", null)
                     }
@@ -401,24 +423,68 @@ class BrowserDialogFragment : DialogFragment() {
             }
         }
 
-        wv.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            val request = DownloadManager.Request(Uri.parse(url)).apply {
-                setMimeType(mimeType)
-                addRequestHeader("cookie", CookieManager.getInstance().getCookie(url))
-                addRequestHeader("User-Agent", userAgent)
-                setDescription("Downloading file…")
-                setTitle(URLUtil.guessFileName(url, contentDisposition, mimeType))
-                allowScanningByMediaScanner()
-                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, URLUtil.guessFileName(url, contentDisposition, mimeType))
-            }
-            val dm = requireContext().getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            dm.enqueue(request)
-            Toast.makeText(requireContext(), "Download started", Toast.LENGTH_SHORT).show()
+        // ── Fix #3: Long-press context menu for links ─────────────────────
+        wv.setOnLongClickListener {
+            val result = wv.hitTestResult
+            val linkUrl = result.extra
+            if (!linkUrl.isNullOrBlank() &&
+                result.type in listOf(
+                    WebView.HitTestResult.SRC_ANCHOR_TYPE,
+                    WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE,
+                    WebView.HitTestResult.IMAGE_TYPE
+                )
+            ) {
+                showLinkContextMenu(linkUrl)
+                true
+            } else false
+        }
+
+        // ── Fix #4: Capture downloads in-app ─────────────────────────────
+        wv.setDownloadListener { url, userAgent, contentDisposition, mimeType, contentLength ->
+            val filename = URLUtil.guessFileName(url, contentDisposition, mimeType)
+            // Insert a pending record immediately so the user sees it appear
+            val rowId = downloadDb.insert(url, filename, contentLength, "downloading")
+            Toast.makeText(requireContext(), "Downloading $filename…", Toast.LENGTH_SHORT).show()
+
+            // Download on a background thread to the app's own external files dir
+            val ctx = requireContext().applicationContext
+            Thread {
+                val destDir = File(ctx.getExternalFilesDir(null), "downloads")
+                destDir.mkdirs()
+                val destFile = File(destDir, filename)
+                var downloadedBytes = 0L
+                try {
+                    val conn = URL(url).openConnection() as HttpURLConnection
+                    conn.setRequestProperty("User-Agent", userAgent)
+                    conn.setRequestProperty("Cookie", CookieManager.getInstance().getCookie(url))
+                    conn.connect()
+
+                    FileOutputStream(destFile).use { out ->
+                        conn.inputStream.use { inp ->
+                            val buf = ByteArray(8192)
+                            var n: Int
+                            while (inp.read(buf).also { n = it } != -1) {
+                                out.write(buf, 0, n)
+                                downloadedBytes += n
+                            }
+                        }
+                    }
+                    downloadDb.updateStatus(rowId, "completed", downloadedBytes)
+                    activity?.runOnUiThread {
+                        Toast.makeText(ctx, "Downloaded: $filename", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    downloadDb.updateStatus(rowId, "failed", downloadedBytes)
+                    activity?.runOnUiThread {
+                        Toast.makeText(ctx, "Download failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }.start()
         }
     }
 
-    private fun currentTab(): BrowserTab? = if (currentTabIndex in tabs.indices) tabs[currentTabIndex] else null
+    private fun currentTab(): BrowserTab? =
+        if (currentTabIndex in tabs.indices) tabs[currentTabIndex] else null
 
     private fun currentWebView(): WebView? = currentTab()?.webView
 
@@ -426,31 +492,56 @@ class BrowserDialogFragment : DialogFragment() {
         val tab = currentTab() ?: return
         tab.url = url
         tab.webView.loadUrl(url)
-        tab.webView.isVisible = true
+        tab.webView.isVisible   = true
         binding.homeLayout.isVisible = false
+    }
+
+    // Public for use from child fragments (history / bookmarks clicking an entry)
+    fun navigateToFromDestination(url: String) {
+        hideDestination()
+        navigateTo(url)
+    }
+
+    // ── Fix #3: Link long-press context menu ─────────────────────────────────
+    private fun showLinkContextMenu(url: String) {
+        val items = arrayOf("Open in New Tab", "Copy Link")
+        android.app.AlertDialog.Builder(requireContext())
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> addNewTab(url, isPrivate = currentTab()?.isPrivate == true)
+                    1 -> {
+                        val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Link", url))
+                        Toast.makeText(requireContext(), "Link copied", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .show()
     }
 
     // ── Interactions ─────────────────────────────────────────────────────────
     private fun setupInteractions() {
         binding.btnMinimize.setOnClickListener { minimize() }
         binding.btnClose.setOnClickListener { closeBrowser() }
-        
+
         binding.btnHome.setOnClickListener {
             val tab = currentTab() ?: return@setOnClickListener
-            tab.webView.isVisible = false
+            tab.webView.isVisible   = false
             binding.homeLayout.isVisible = true
             binding.urlInput.setText("")
             tab.url = ""
-            refreshHomeHistory()
         }
 
         binding.btnBack.setOnClickListener {
-            val wv = currentWebView()
-            if (wv?.canGoBack() == true) {
-                wv.goBack()
-            } else if (wv?.isVisible == true) {
-                binding.btnHome.performClick()
+            // If a destination (history/bookmarks/etc) is showing, go back there first
+            if (binding.destinationContainer.isVisible) {
+                childFragmentManager.popBackStack()
+                if (childFragmentManager.backStackEntryCount <= 1) hideDestination()
+                return@setOnClickListener
             }
+            val wv = currentWebView()
+            if (wv?.canGoBack() == true) wv.goBack()
+            else if (wv?.isVisible == true) binding.btnHome.performClick()
         }
 
         binding.btnForward.setOnClickListener {
@@ -458,21 +549,16 @@ class BrowserDialogFragment : DialogFragment() {
             if (wv?.canGoForward() == true) wv.goForward()
         }
 
-        binding.btnMenu.setOnClickListener { showBrowserMenu() }
-        binding.btnNavMenu.setOnClickListener { showBrowserMenu() }
+        // Fix #5: menu and downloads stay inside the modal
+        binding.btnMenu.setOnClickListener { showMenuOverlay() }
+        binding.btnNavMenu.setOnClickListener { showMenuOverlay() }
         binding.btnRefresh.setOnClickListener { currentWebView()?.reload() }
 
-        binding.btnDownloads.setOnClickListener {
-            try {
-                startActivity(android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS))
-            } catch (e: Exception) {
-                Toast.makeText(requireContext(), "Downloads app not available", Toast.LENGTH_SHORT).show()
-            }
-        }
+        // Fix #4 + #5: downloads button opens in-app downloads screen
+        binding.btnDownloads.setOnClickListener { showDestination(BrowserDownloadsFragment()) }
 
         binding.tabCount.setOnClickListener {
             if (!::tabAdapter.isInitialized) setupTabSwitcher()
-            // Capture current tab thumb before showing
             if (currentTabIndex >= 0 && currentTabIndex < tabs.size) {
                 val wv = tabs[currentTabIndex].webView
                 if (wv.width > 0 && wv.height > 0) {
@@ -489,14 +575,8 @@ class BrowserDialogFragment : DialogFragment() {
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_SEARCH) {
                 val raw = binding.urlInput.text.toString().trim()
                 if (raw.isNotEmpty()) {
-                    val url = when {
-                        raw.startsWith("http://") || raw.startsWith("https://") -> raw
-                        raw.contains(".") && !raw.contains(" ") -> "https://$raw"
-                        else -> prefs.buildSearchUrl(raw)
-                    }
-                    navigateTo(url)
-                    val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-                    imm.hideSoftInputFromWindow(binding.urlInput.windowToken, 0)
+                    navigateTo(resolveUrl(raw))
+                    hideKeyboard(binding.urlInput)
                 }
                 true
             } else false
@@ -505,60 +585,110 @@ class BrowserDialogFragment : DialogFragment() {
 
     private fun updateNavButtons() {
         val wv = currentWebView()
-        val canBack = wv?.isVisible == true && wv.canGoBack()
+        val canBack    = wv?.isVisible == true && wv.canGoBack()
         val canForward = wv?.isVisible == true && wv.canGoForward()
-        binding.btnBack.alpha = if (canBack) 1f else 0.3f
+        binding.btnBack.alpha    = if (canBack) 1f else 0.3f
         binding.btnForward.alpha = if (canForward) 1f else 0.3f
     }
 
+    // ── Fix #5: In-modal menu overlay ────────────────────────────────────────
+    private fun setupMenuOverlay() {
+        menuBinding.menuScrim.setOnClickListener { hideMenuOverlay() }
 
-
-    private fun showBrowserMenu() {
-        val sheet = BrowserMenuBottomSheet()
-        sheet.setListener(object : BrowserMenuBottomSheet.Listener {
-            override fun onNewTab() { addNewTab(null, false) }
-            override fun onBookmarks() { startActivity(Intent(requireContext(), BrowserBookmarksActivity::class.java)) }
-            override fun onHistory() { startActivity(Intent(requireContext(), BrowserHistoryActivity::class.java)) }
-            override fun onDownloads() {
-                try {
-                    startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
-                } catch (e: Exception) {
-                    Toast.makeText(requireContext(), "Downloads app not available", Toast.LENGTH_SHORT).show()
-                }
-            }
-            override fun onFindInPage() { currentWebView()?.showFindDialog("", true) }
-            override fun onDesktopSite() {
-                val wv = currentWebView() ?: return
-                val ws = wv.settings
-                val isDesktop = ws.userAgentString.contains("X11")
-                ws.userAgentString = if (isDesktop) "" else "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
-                wv.reload()
-            }
-            override fun onSettings() { startActivity(Intent(requireContext(), BrowserSettingsActivity::class.java)) }
-            override fun onNewPrivateTab() { addNewTab(null, true) }
-        })
-        sheet.show(childFragmentManager, BrowserMenuBottomSheet.TAG)
+        menuBinding.itemNewTab.setOnClickListener {
+            hideMenuOverlay()
+            addNewTab(null, false)
+        }
+        menuBinding.itemBookmarks.setOnClickListener {
+            hideMenuOverlay()
+            showDestination(BrowserBookmarksFragment())
+        }
+        menuBinding.itemHistory.setOnClickListener {
+            hideMenuOverlay()
+            showDestination(BrowserHistoryFragment())
+        }
+        menuBinding.itemDownloads.setOnClickListener {
+            hideMenuOverlay()
+            showDestination(BrowserDownloadsFragment())
+        }
+        menuBinding.itemFindInPage.setOnClickListener {
+            hideMenuOverlay()
+            currentWebView()?.showFindDialog("", true)
+        }
+        menuBinding.itemDesktopSite.setOnClickListener {
+            hideMenuOverlay()
+            val wv = currentWebView() ?: return@setOnClickListener
+            val ws = wv.settings
+            val isDesktop = ws.userAgentString.contains("X11")
+            ws.userAgentString = if (isDesktop) "" else
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
+            wv.reload()
+        }
+        menuBinding.itemSettings.setOnClickListener {
+            hideMenuOverlay()
+            showDestination(BrowserSettingsFragment())
+        }
+        menuBinding.itemPrivateTab.setOnClickListener {
+            hideMenuOverlay()
+            addNewTab(null, true)
+        }
     }
 
+    private fun showMenuOverlay() {
+        binding.menuOverlay.isVisible = true
+    }
+
+    private fun hideMenuOverlay() {
+        binding.menuOverlay.isVisible = false
+    }
+
+    // ── Fix #5: Destination fragment container (inside modal) ─────────────────
+    private fun showDestination(fragment: androidx.fragment.app.Fragment) {
+        binding.destinationContainer.isVisible = true
+        childFragmentManager.beginTransaction()
+            .replace(R.id.destination_container, fragment)
+            .addToBackStack(null)
+            .commit()
+    }
+
+    private fun hideDestination() {
+        binding.destinationContainer.isVisible = false
+        // Pop any back-stack entries
+        repeat(childFragmentManager.backStackEntryCount) {
+            childFragmentManager.popBackStackImmediate()
+        }
+    }
+
+    // ── Fix #1: onSaveInstanceState must NOT dismiss the fragment ─────────────
+    //
+    // Previously this called dismissAllowingStateLoss() which triggered
+    // onDestroyView, killing all tabs. Now we just skip state saving for this
+    // fragment (WebViews are not Parcelable anyway) and let MainActivity handle
+    // the dismiss-on-save guard instead.
     override fun onSaveInstanceState(outState: Bundle) {
-        // WebViews are not Parcelable and cannot survive process death.
-        // If we let the FragmentManager save and restore this fragment, the
-        // restored instance will have no tab state but a fresh View — leading
-        // to crashes on relaunch. Dismiss before state is saved so the system
-        // never tries to restore us.
-        dismissAllowingStateLoss()
+        // Intentionally do NOT call dismissAllowingStateLoss() here.
+        // That was the regression: it destroyed the fragment on rotation / background.
+        // WebViews cannot be saved in a Bundle; we simply don't persist them,
+        // and MainActivity.onSaveInstanceState handles dismissal when the process
+        // is truly going away (not on a simple hide/minimize).
         super.onSaveInstanceState(outState)
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
-        // Destroy all WebViews to free renderer resources before nulling the binding.
-        for (tab in tabs) {
-            tab.webView.stopLoading()
-            tab.webView.destroy()
+        // Only actually destroy WebViews when the fragment is being fully removed
+        // (i.e. closeBrowser() was called). On hide (minimize), onDestroyView is
+        // NOT called — the view stays alive. We destroy tabs here only when we
+        // know the fragment is finishing.
+        if (isRemoving) {
+            for (tab in tabs) {
+                tab.webView.stopLoading()
+                tab.webView.destroy()
+            }
+            tabs.clear()
+            currentTabIndex = -1
         }
-        tabs.clear()
-        currentTabIndex = -1
         _binding = null
+        _menuBinding = null
     }
 }
