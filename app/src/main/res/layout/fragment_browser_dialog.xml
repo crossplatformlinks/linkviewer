@@ -78,6 +78,15 @@
                     android:textSize="12sp" />
 
                 <ImageButton
+                    android:id="@+id/btn_bookmark"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:background="@null"
+                    android:src="@drawable/ic_bookmark"
+                    android:visibility="gone"
+                    app:tint="@color/text_dim" />
+
+                <ImageButton
                     android:id="@+id/btn_refresh"
                     android:layout_width="26dp"
                     android:layout_height="26dp"

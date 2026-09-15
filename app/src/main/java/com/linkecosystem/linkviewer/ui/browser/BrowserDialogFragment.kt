@@ -7,7 +7,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Message
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
 import android.view.*
 import android.view.inputmethod.EditorInfo
 import android.webkit.*
@@ -22,6 +29,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.max
 
 class BrowserDialogFragment : DialogFragment() {
@@ -32,6 +42,7 @@ class BrowserDialogFragment : DialogFragment() {
     private lateinit var historyDb: BrowserHistoryDb
     private lateinit var bookmarkDb: BrowserBookmarkDb
     private lateinit var downloadDb: BrowserDownloadDb
+    private lateinit var printedPdfDb: BrowserPrintedPdfDb
     private lateinit var prefs: BrowserPrefs
 
     private lateinit var tabAdapter: TabAdapter
@@ -61,10 +72,11 @@ class BrowserDialogFragment : DialogFragment() {
         super.onCreate(savedInstanceState)
         setStyle(STYLE_NO_TITLE, R.style.BrowserDialogTheme)
 
-        historyDb  = BrowserHistoryDb(requireContext())
-        bookmarkDb = BrowserBookmarkDb(requireContext())
-        downloadDb = BrowserDownloadDb(requireContext())
-        prefs      = BrowserPrefs(requireContext())
+        historyDb     = BrowserHistoryDb(requireContext())
+        bookmarkDb    = BrowserBookmarkDb(requireContext())
+        downloadDb    = BrowserDownloadDb(requireContext())
+        printedPdfDb  = BrowserPrintedPdfDb(requireContext())
+        prefs         = BrowserPrefs(requireContext())
 
         AdBlocker.isAdBlockEnabled      = prefs.blockAds
         AdBlocker.isYtAdBlockEnabled    = prefs.blockYtAds
@@ -93,7 +105,26 @@ class BrowserDialogFragment : DialogFragment() {
             }
         }
 
-        if (tabs.isEmpty()) {
+        if (savedInstanceState != null) {
+            val urls = savedInstanceState.getStringArrayList("tabUrls")
+            val titles = savedInstanceState.getStringArrayList("tabTitles")
+            val privates = savedInstanceState.getBooleanArray("tabPrivates")
+            val current = savedInstanceState.getInt("currentTabIndex", -1)
+            
+            if (urls != null && titles != null && privates != null && current >= 0) {
+                tabs.clear()
+                for (i in urls.indices) {
+                    val wv = WebView(requireContext())
+                    setupWebView(wv, privates[i])
+                    val tab = BrowserTab(webView = wv, isPrivate = privates[i], title = titles[i], url = urls[i])
+                    tabs.add(tab)
+                    if (urls[i].isNotEmpty()) wv.loadUrl(urls[i])
+                }
+                showTab(current)
+            } else {
+                addNewTab(arguments?.getString(EXTRA_URL), isPrivate = false)
+            }
+        } else if (tabs.isEmpty()) {
             addNewTab(arguments?.getString(EXTRA_URL), isPrivate = false)
         } else {
             showTab(currentTabIndex)
@@ -177,7 +208,7 @@ class BrowserDialogFragment : DialogFragment() {
     private fun minimize() {
         val ma = activity as? MainActivity
         ma?.onBrowserMinimized()
-        parentFragmentManager.beginTransaction().hide(this).commit()
+        dialog?.hide()          // hides window only — fragment + tabs stay alive
     }
 
     private fun closeBrowser() {
@@ -255,6 +286,7 @@ class BrowserDialogFragment : DialogFragment() {
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         )
+        (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
         parent.addView(tab.webView, 1) // behind overlays
 
         if (tab.url.isEmpty()) {
@@ -268,6 +300,7 @@ class BrowserDialogFragment : DialogFragment() {
         }
 
         updateNavButtons()
+        updateBookmarkButton(tab.url.ifEmpty { null })
         binding.tabCount.text = tabs.size.toString()
     }
 
@@ -401,6 +434,7 @@ class BrowserDialogFragment : DialogFragment() {
                     binding.pageProgress.isVisible = false
                     if (!isPrivate && url != null) historyDb.insert(url, view?.title ?: url)
                     updateNavButtons()
+                    updateBookmarkButton(url)
                 }
             }
 
@@ -578,6 +612,97 @@ class BrowserDialogFragment : DialogFragment() {
                 true
             } else false
         }
+
+        // ── Bookmark button in address bar ────────────────────────────────
+        binding.btnBookmark.setOnClickListener {
+            val url   = currentWebView()?.url ?: return@setOnClickListener
+            val title = currentWebView()?.title ?: url
+            if (bookmarkDb.isBookmarked(url)) {
+                bookmarkDb.remove(url)
+                Toast.makeText(requireContext(), "Bookmark removed", Toast.LENGTH_SHORT).show()
+            } else {
+                bookmarkDb.add(url, title)
+                Toast.makeText(requireContext(), "Bookmarked!", Toast.LENGTH_SHORT).show()
+            }
+            updateBookmarkButton(url)
+        }
+    }
+
+    private fun updateBookmarkButton(url: String?) {
+        if (url.isNullOrEmpty() || currentWebView()?.isVisible != true) {
+            binding.btnBookmark.isVisible = false
+            return
+        }
+        binding.btnBookmark.isVisible = true
+        val bookmarked = bookmarkDb.isBookmarked(url)
+        binding.btnBookmark.setImageResource(
+            if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark
+        )
+        val tint = if (bookmarked) requireContext().getColor(R.color.accent)
+                   else            requireContext().getColor(R.color.text_dim)
+        binding.btnBookmark.setColorFilter(tint)
+    }
+
+    private fun printCurrentPage() {
+        val wv    = currentWebView() ?: return
+        val title = wv.title?.replace(Regex("[^a-zA-Z0-9_\\- ]"), "") ?: "page"
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+        val filename  = "${title}_$stamp.pdf"
+        val destDir   = File(requireContext().getExternalFilesDir(null), "printed_pdfs")
+        destDir.mkdirs()
+        val destFile  = File(destDir, filename)
+        val pageUrl   = wv.url ?: ""
+
+        val printAdapter = wv.createPrintDocumentAdapter(title)
+
+        // Intercept onWrite to capture the bytes to our own file
+        val intercepted = object : PrintDocumentAdapter() {
+            override fun onLayout(
+                oldAttributes: PrintAttributes?,
+                newAttributes: PrintAttributes,
+                cancellationSignal: CancellationSignal?,
+                callback: LayoutResultCallback,
+                extras: Bundle?
+            ) {
+                printAdapter.onLayout(oldAttributes, newAttributes, cancellationSignal, callback, extras)
+            }
+
+            override fun onWrite(
+                pages: Array<out PageRange>?,
+                destination: ParcelFileDescriptor,
+                cancellationSignal: CancellationSignal?,
+                callback: WriteResultCallback
+            ) {
+                try {
+                    ParcelFileDescriptor.open(destFile, ParcelFileDescriptor.MODE_READ_WRITE or
+                            ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE)
+                        .use { pfd ->
+                            printAdapter.onWrite(pages, pfd, cancellationSignal,
+                                object : WriteResultCallback() {
+                                    override fun onWriteFinished(writtenPages: Array<out PageRange>) {
+                                        printedPdfDb.insert(pageUrl, filename)
+                                        activity?.runOnUiThread {
+                                            Toast.makeText(
+                                                requireContext(),
+                                                "Saved: $filename",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                        callback.onWriteFinished(writtenPages)
+                                    }
+                                    override fun onWriteFailed(error: CharSequence?) {
+                                        callback.onWriteFailed(error)
+                                    }
+                                })
+                        }
+                } catch (e: Exception) {
+                    callback.onWriteFailed(e.message)
+                }
+            }
+        }
+
+        val pm = requireContext().getSystemService(Context.PRINT_SERVICE) as PrintManager
+        pm.print(title, intercepted, PrintAttributes.Builder().build())
     }
 
     private fun updateNavButtons() {
@@ -626,6 +751,10 @@ class BrowserDialogFragment : DialogFragment() {
             hideMenuOverlay()
             showDestination(BrowserSettingsFragment())
         }
+        menu.itemPrintPdf.setOnClickListener {
+            hideMenuOverlay()
+            printCurrentPage()
+        }
         menu.itemPrivateTab.setOnClickListener {
             hideMenuOverlay()
             addNewTab(null, true)
@@ -657,12 +786,6 @@ class BrowserDialogFragment : DialogFragment() {
         }
     }
 
-    // ── Fix #1: onSaveInstanceState must NOT dismiss the fragment ─────────────
-    //
-    // Previously this called dismissAllowingStateLoss() which triggered
-    // onDestroyView, killing all tabs. Now we just skip state saving for this
-    // fragment (WebViews are not Parcelable anyway) and let MainActivity handle
-    // the dismiss-on-save guard instead.
     override fun onSaveInstanceState(outState: Bundle) {
         // Intentionally do NOT call dismissAllowingStateLoss() here.
         // That was the regression: it destroyed the fragment on rotation / background.
@@ -670,6 +793,14 @@ class BrowserDialogFragment : DialogFragment() {
         // and MainActivity.onSaveInstanceState handles dismissal when the process
         // is truly going away (not on a simple hide/minimize).
         super.onSaveInstanceState(outState)
+        
+        val tabUrls = ArrayList(tabs.map { it.url })
+        val tabTitles = ArrayList(tabs.map { it.title })
+        val tabPrivates = BooleanArray(tabs.size) { tabs[it].isPrivate }
+        outState.putStringArrayList("tabUrls", tabUrls)
+        outState.putStringArrayList("tabTitles", tabTitles)
+        outState.putBooleanArray("tabPrivates", tabPrivates)
+        outState.putInt("currentTabIndex", currentTabIndex)
     }
 
     override fun onDestroyView() {
