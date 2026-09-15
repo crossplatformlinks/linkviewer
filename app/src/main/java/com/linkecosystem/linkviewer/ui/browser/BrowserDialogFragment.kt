@@ -8,9 +8,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Bundle
 import android.os.Message
-import android.print.PageRange
-import android.print.PrintAttributes
-import android.print.PrintManager
 import android.view.*
 import android.view.inputmethod.EditorInfo
 import android.webkit.*
@@ -639,22 +636,52 @@ class BrowserDialogFragment : DialogFragment() {
         binding.btnBookmark.setColorFilter(tint)
     }
 
+    @Suppress("DEPRECATION")
     private fun printCurrentPage() {
-        val wv    = currentWebView() ?: return
+        val wv = currentWebView() ?: return
         val title = wv.title?.replace(Regex("[^a-zA-Z0-9_\\- ]"), "") ?: "page"
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
         val filename = "${title}_$stamp.pdf"
-        val pageUrl  = wv.url ?: ""
+        val pageUrl = wv.url ?: ""
 
-        // Record in DB immediately so it appears in the Printed PDFs section.
-        // The system "Save as PDF" printer will save the file wherever the user picks.
-        printedPdfDb.insert(pageUrl, filename)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Save as PDF")
+            .setMessage("Save the current page as a PDF in the app's downloads?")
+            .setPositiveButton("Save") { _, _ ->
+                try {
+                    val picture = wv.capturePicture()
+                    if (picture.width > 0 && picture.height > 0) {
+                        val pdfDocument = android.graphics.pdf.PdfDocument()
+                        val pageInfo = android.graphics.pdf.PdfDocument.PageInfo.Builder(
+                            picture.width, picture.height, 1
+                        ).create()
+                        val page = pdfDocument.startPage(pageInfo)
+                        
+                        picture.draw(page.canvas)
+                        pdfDocument.finishPage(page)
 
-        val pm = requireContext().getSystemService(Context.PRINT_SERVICE) as PrintManager
-        @Suppress("DEPRECATION")
-        pm.print(title, wv.createPrintDocumentAdapter(title), PrintAttributes.Builder().build())
+                        val destDir = File(requireContext().getExternalFilesDir(null), "printed_pdfs")
+                        destDir.mkdirs()
+                        val destFile = File(destDir, filename)
 
-        Toast.makeText(requireContext(), "Use 'Save as PDF' in the print dialog", Toast.LENGTH_LONG).show()
+                        FileOutputStream(destFile).use { fos ->
+                            pdfDocument.writeTo(fos)
+                        }
+                        pdfDocument.close()
+
+                        printedPdfDb.insert(pageUrl, filename)
+                        Toast.makeText(requireContext(), "Saved to Printed PDFs", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(requireContext(), "Page is empty", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: OutOfMemoryError) {
+                    Toast.makeText(requireContext(), "Page is too large to save", Toast.LENGTH_LONG).show()
+                } catch (e: Exception) {
+                    Toast.makeText(requireContext(), "Error saving PDF: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun updateNavButtons() {

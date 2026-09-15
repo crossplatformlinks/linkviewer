@@ -23,6 +23,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        android.webkit.WebView.enableSlowWholeDocumentDraw()
         AppLogger.i("MainActivity.onCreate: inflating layout")
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
