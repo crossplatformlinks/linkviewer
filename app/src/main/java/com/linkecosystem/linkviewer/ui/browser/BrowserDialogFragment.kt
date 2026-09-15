@@ -177,7 +177,7 @@ class BrowserDialogFragment : DialogFragment() {
     private fun minimize() {
         val ma = activity as? MainActivity
         ma?.onBrowserMinimized()
-        dialog?.hide()          // hides window only — fragment + tabs stay alive
+        parentFragmentManager.beginTransaction().hide(this).commit()
     }
 
     private fun closeBrowser() {
