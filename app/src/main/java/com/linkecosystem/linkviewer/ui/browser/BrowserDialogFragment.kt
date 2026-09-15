@@ -7,13 +7,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Bundle
-import android.os.CancellationSignal
 import android.os.Message
-import android.os.ParcelFileDescriptor
 import android.print.PageRange
 import android.print.PrintAttributes
-import android.print.PrintDocumentAdapter
-import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.view.*
 import android.view.inputmethod.EditorInfo
@@ -647,62 +643,18 @@ class BrowserDialogFragment : DialogFragment() {
         val wv    = currentWebView() ?: return
         val title = wv.title?.replace(Regex("[^a-zA-Z0-9_\\- ]"), "") ?: "page"
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-        val filename  = "${title}_$stamp.pdf"
-        val destDir   = File(requireContext().getExternalFilesDir(null), "printed_pdfs")
-        destDir.mkdirs()
-        val destFile  = File(destDir, filename)
-        val pageUrl   = wv.url ?: ""
+        val filename = "${title}_$stamp.pdf"
+        val pageUrl  = wv.url ?: ""
 
-        val printAdapter = wv.createPrintDocumentAdapter(title)
-
-        // Intercept onWrite to capture the bytes to our own file
-        val intercepted = object : PrintDocumentAdapter() {
-            override fun onLayout(
-                oldAttributes: PrintAttributes?,
-                newAttributes: PrintAttributes,
-                cancellationSignal: CancellationSignal?,
-                callback: LayoutResultCallback,
-                extras: Bundle?
-            ) {
-                printAdapter.onLayout(oldAttributes, newAttributes, cancellationSignal, callback, extras)
-            }
-
-            override fun onWrite(
-                pages: Array<out PageRange>?,
-                destination: ParcelFileDescriptor,
-                cancellationSignal: CancellationSignal?,
-                callback: WriteResultCallback
-            ) {
-                try {
-                    ParcelFileDescriptor.open(destFile, ParcelFileDescriptor.MODE_READ_WRITE or
-                            ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE)
-                        .use { pfd ->
-                            printAdapter.onWrite(pages, pfd, cancellationSignal,
-                                object : WriteResultCallback() {
-                                    override fun onWriteFinished(writtenPages: Array<out PageRange>) {
-                                        printedPdfDb.insert(pageUrl, filename)
-                                        activity?.runOnUiThread {
-                                            Toast.makeText(
-                                                requireContext(),
-                                                "Saved: $filename",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                        callback.onWriteFinished(writtenPages)
-                                    }
-                                    override fun onWriteFailed(error: CharSequence?) {
-                                        callback.onWriteFailed(error)
-                                    }
-                                })
-                        }
-                } catch (e: Exception) {
-                    callback.onWriteFailed(e.message)
-                }
-            }
-        }
+        // Record in DB immediately so it appears in the Printed PDFs section.
+        // The system "Save as PDF" printer will save the file wherever the user picks.
+        printedPdfDb.insert(pageUrl, filename)
 
         val pm = requireContext().getSystemService(Context.PRINT_SERVICE) as PrintManager
-        pm.print(title, intercepted, PrintAttributes.Builder().build())
+        @Suppress("DEPRECATION")
+        pm.print(title, wv.createPrintDocumentAdapter(title), PrintAttributes.Builder().build())
+
+        Toast.makeText(requireContext(), "Use 'Save as PDF' in the print dialog", Toast.LENGTH_LONG).show()
     }
 
     private fun updateNavButtons() {
