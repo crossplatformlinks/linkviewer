@@ -388,6 +388,8 @@ class BrowserDialogFragment : DialogFragment() {
                 if (currentTab() == tab) {
                     binding.urlInput.setText(url)
                     binding.pageProgress.isVisible = true
+                    tab.webView.isVisible = true
+                    binding.homeLayout.isVisible = false
                     updateNavButtons()
                 }
             }
