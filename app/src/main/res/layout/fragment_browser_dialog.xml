@@ -1327,15 +1327,15 @@
                     android:background="@drawable/bg_br_handle" />
 
                 <!-- 3-column grid: New tab, Private tab, Bookmarks, History, Downloads, Settings -->
-                <androidx.gridlayout.widget.GridLayout
+                <GridLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:columnCount="3"
-                    app:rowCount="2">
+                    android:columnCount="3"
+                    android:rowCount="2">
 
                     <LinearLayout android:id="@+id/menu_new_tab"
                         android:layout_width="0dp" android:layout_height="wrap_content"
-                        app:layout_columnWeight="1"
+                        android:layout_columnWeight="1"
                         android:orientation="vertical"
                         android:gravity="center"
                         android:background="@drawable/bg_br_menu_cell"
@@ -1352,7 +1352,7 @@
 
                     <LinearLayout android:id="@+id/menu_private_tab"
                         android:layout_width="0dp" android:layout_height="wrap_content"
-                        app:layout_columnWeight="1"
+                        android:layout_columnWeight="1"
                         android:orientation="vertical"
                         android:gravity="center"
                         android:background="@drawable/bg_br_menu_cell"
@@ -1369,7 +1369,7 @@
 
                     <LinearLayout android:id="@+id/menu_bookmarks"
                         android:layout_width="0dp" android:layout_height="wrap_content"
-                        app:layout_columnWeight="1"
+                        android:layout_columnWeight="1"
                         android:orientation="vertical"
                         android:gravity="center"
                         android:background="@drawable/bg_br_menu_cell"
@@ -1386,7 +1386,7 @@
 
                     <LinearLayout android:id="@+id/menu_history"
                         android:layout_width="0dp" android:layout_height="wrap_content"
-                        app:layout_columnWeight="1"
+                        android:layout_columnWeight="1"
                         android:orientation="vertical"
                         android:gravity="center"
                         android:background="@drawable/bg_br_menu_cell"
@@ -1403,7 +1403,7 @@
 
                     <LinearLayout android:id="@+id/menu_downloads"
                         android:layout_width="0dp" android:layout_height="wrap_content"
-                        app:layout_columnWeight="1"
+                        android:layout_columnWeight="1"
                         android:orientation="vertical"
                         android:gravity="center"
                         android:background="@drawable/bg_br_menu_cell"
@@ -1420,7 +1420,7 @@
 
                     <LinearLayout android:id="@+id/menu_settings"
                         android:layout_width="0dp" android:layout_height="wrap_content"
-                        app:layout_columnWeight="1"
+                        android:layout_columnWeight="1"
                         android:orientation="vertical"
                         android:gravity="center"
                         android:background="@drawable/bg_br_menu_cell"
@@ -1435,7 +1435,7 @@
                             android:textColor="@color/br_text" android:textSize="12.5sp" android:textStyle="bold" />
                     </LinearLayout>
 
-                </androidx.gridlayout.widget.GridLayout>
+                </GridLayout>
             </LinearLayout>
 
             <!-- ── Page menu popover ────────────────────────────────────────── -->
