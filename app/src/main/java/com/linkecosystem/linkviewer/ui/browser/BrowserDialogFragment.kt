@@ -96,6 +96,13 @@ class BrowserDialogFragment : DialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        dialog?.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_UP) {
+                onBackPressed()
+            } else {
+                false
+            }
+        }
 
         setupGrabHandle()
         setupResizeHandle()
@@ -1378,7 +1385,7 @@ class BrowserDialogFragment : DialogFragment() {
                 "application/epub+zip" to "epub")
             ext[mimeType]?.let { name += ".$it" }
         }
-        return name
+        return name ?: "download"
     }
 
     private fun uniqueFile(dir: File, name: String): File {
@@ -1505,7 +1512,7 @@ class BrowserDialogFragment : DialogFragment() {
     // Back key handling
     // ──────────────────────────────────────────────────────────────────────────
 
-    override fun onBackPressed(): Boolean {
+    fun onBackPressed(): Boolean {
         return when {
             binding.protectionPopover.isVisible -> { binding.protectionPopover.isVisible = false; true }
             binding.pageMenu.isVisible          -> { hidePageMenu(); true }
