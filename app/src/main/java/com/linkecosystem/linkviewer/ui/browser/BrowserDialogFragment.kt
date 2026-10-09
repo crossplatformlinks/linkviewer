@@ -1764,3 +1764,11 @@ class HomeBookmarkAdapter(
 
     private fun Int.dp(ctx: Context) = (this * ctx.resources.displayMetrics.density + 0.5f).toInt()
 }
+data class BrowserTab(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val webView: android.webkit.WebView,
+    var title: String = "New Tab",
+    var url: String = "",
+    var isPrivate: Boolean = false,
+    var thumbnail: android.graphics.Bitmap? = null
+)
