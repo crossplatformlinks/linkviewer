@@ -132,8 +132,8 @@
             <!-- Tabs button -->
             <FrameLayout
                 android:id="@+id/btn_tabs"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
                 android:background="@drawable/bg_br_tabs_btn"
                 android:gravity="center"
                 android:clickable="true"
@@ -145,7 +145,7 @@
                     android:layout_gravity="center"
                     android:text="1"
                     android:textColor="@color/br_text"
-                    android:textSize="11.5sp"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
             </FrameLayout>
 
@@ -391,7 +391,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:gravity="center_horizontal"
-                    android:paddingTop="28dp"
+                    android:paddingTop="16dp"
                     android:paddingStart="22dp"
                     android:paddingEnd="22dp"
                     android:paddingBottom="24dp">
@@ -399,14 +399,14 @@
                     <!-- Logo tile -->
                     <FrameLayout
                         android:id="@+id/home_logo_tile"
-                        android:layout_width="60dp"
-                        android:layout_height="60dp"
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
                         android:background="@drawable/bg_br_logo_tile"
                         android:gravity="center">
                         <ImageView
                             android:id="@+id/home_logo_icon"
-                            android:layout_width="30dp"
-                            android:layout_height="30dp"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
                             android:layout_gravity="center"
                             android:src="@drawable/ic_link"
                             app:tint="@color/br_accent_ink" />
@@ -417,10 +417,10 @@
                         android:id="@+id/home_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
+                        android:layout_marginTop="10dp"
                         android:text="Link Browser"
                         android:textColor="@color/br_text"
-                        android:textSize="26sp"
+                        android:textSize="22sp"
                         android:textStyle="bold"
                         android:letterSpacing="-0.02" />
 
@@ -432,15 +432,15 @@
                         android:layout_marginTop="4dp"
                         android:text="Pages you visit here leave no trace."
                         android:textColor="@color/br_muted"
-                        android:textSize="14sp"
+                        android:textSize="13sp"
                         android:visibility="gone" />
 
                     <!-- Search button -->
                     <FrameLayout
                         android:id="@+id/home_search_btn"
                         android:layout_width="match_parent"
-                        android:layout_height="54dp"
-                        android:layout_marginTop="18dp"
+                        android:layout_height="50dp"
+                        android:layout_marginTop="14dp"
                         android:background="@drawable/bg_br_search_btn"
                         android:clickable="true"
                         android:focusable="true"
@@ -450,11 +450,11 @@
                             android:layout_height="wrap_content"
                             android:orientation="horizontal"
                             android:gravity="center_vertical"
-                            android:paddingStart="18dp"
-                            android:paddingEnd="18dp">
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp">
                             <ImageView
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
+                                android:layout_width="17dp"
+                                android:layout_height="17dp"
                                 android:src="@drawable/ic_search"
                                 app:tint="@color/br_accent" />
                             <TextView
@@ -465,7 +465,7 @@
                                 android:layout_marginStart="10dp"
                                 android:text="Search or type a URL"
                                 android:textColor="@color/br_dim"
-                                android:textSize="15sp" />
+                                android:textSize="14sp" />
                         </LinearLayout>
                     </FrameLayout>
 
