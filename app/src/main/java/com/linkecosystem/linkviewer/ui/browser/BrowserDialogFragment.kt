@@ -1433,34 +1433,175 @@ class BrowserDialogFragment : DialogFragment() {
     @SuppressLint("WrongThread")
     private fun printCurrentPage() {
         val wv = currentWebView() ?: return
-        val title = (wv.title?.replace(Regex("[^a-zA-Z0-9_\\- ]"), "")?.trim()?.take(80)
-            ?: "page").ifBlank { "page" }
+        val pageTitle = wv.title ?: wv.url ?: "Page"
+        val safeTitle = (pageTitle.replace(Regex("[^a-zA-Z0-9_\\- ]"), "").trim().take(80)).ifBlank { "page" }
+        val pageUrl   = wv.url ?: ""
+        val ctx       = requireContext()
+
+        // Capture visible viewport as a preview bitmap (main-thread, fast)
+        val previewBmp: android.graphics.Bitmap? = try {
+            android.graphics.Bitmap.createBitmap(
+                wv.width.coerceAtLeast(1), wv.height.coerceAtLeast(1),
+                android.graphics.Bitmap.Config.ARGB_8888
+            ).also { bmp -> wv.draw(android.graphics.Canvas(bmp)) }
+        } catch (e: Exception) { null }
+
+        // ── Build the in-app preview dialog ───────────────────────────────────
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(ctx.getColor(R.color.br_s1))
+            // rounded card via outline
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
+        }
+
+        // Title row
+        val hdr = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(20.dp, 16.dp, 16.dp, 12.dp)
+            setBackgroundColor(ctx.getColor(R.color.br_s2))
+        }
+        val hdrIcon = android.widget.ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_br_cloud_off) // reuse any icon; we'll set print icon below
+            setImageResource(android.R.drawable.ic_menu_share)
+            setColorFilter(ctx.getColor(R.color.br_accent))
+            layoutParams = LinearLayout.LayoutParams(20.dp, 20.dp)
+        }
+        val hdrText = android.widget.TextView(ctx).apply {
+            text = "Print Preview"
+            textSize = 15f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(ctx.getColor(R.color.br_text))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(10.dp, 0, 0, 0) }
+        }
+        val subText = android.widget.TextView(ctx).apply {
+            text = pageTitle
+            textSize = 11f
+            setTextColor(ctx.getColor(R.color.br_muted))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        hdr.addView(hdrIcon)
+        hdr.addView(hdrText)
+        root.addView(hdr)
+
+        // Subtitle (URL)
+        val urlRow = android.widget.TextView(ctx).apply {
+            text = pageUrl
+            textSize = 11f
+            setTextColor(ctx.getColor(R.color.br_dim))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(20.dp, 6.dp, 20.dp, 10.dp)
+            setBackgroundColor(ctx.getColor(R.color.br_s2))
+        }
+        root.addView(urlRow)
+
+        // Divider
+        root.addView(android.view.View(ctx).apply {
+            setBackgroundColor(ctx.getColor(R.color.br_line))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
+
+        // Preview image in a ScrollView (white page look)
+        val scroll = android.widget.ScrollView(ctx).apply {
+            setBackgroundColor(android.graphics.Color.WHITE)
+        }
+        if (previewBmp != null) {
+            val img = android.widget.ImageView(ctx).apply {
+                setImageBitmap(previewBmp)
+                adjustViewBounds = true
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            }
+            scroll.addView(img, android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+        } else {
+            val noPreview = android.widget.TextView(ctx).apply {
+                text = "Preview not available.\nTap Save PDF to save the full page."
+                setTextColor(android.graphics.Color.DKGRAY)
+                gravity = android.view.Gravity.CENTER
+                setPadding(32.dp, 48.dp, 32.dp, 48.dp)
+            }
+            scroll.addView(noPreview)
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+
+        // Divider
+        root.addView(android.view.View(ctx).apply {
+            setBackgroundColor(ctx.getColor(R.color.br_line))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
+
+        // Button row
+        val btnRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.END
+            setPadding(12.dp, 12.dp, 12.dp, 12.dp)
+            setBackgroundColor(ctx.getColor(R.color.br_s2))
+        }
+        val btnCancel = android.widget.TextView(ctx).apply {
+            text = "Cancel"
+            textSize = 13f
+            setTextColor(ctx.getColor(R.color.br_muted))
+            setPadding(16.dp, 10.dp, 16.dp, 10.dp)
+            isClickable = true; isFocusable = true
+        }
+        val btnSave = android.widget.TextView(ctx).apply {
+            text = "Save PDF"
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(ctx.getColor(R.color.br_accent_ink))
+            setBackgroundColor(ctx.getColor(R.color.br_accent))
+            setPadding(20.dp, 10.dp, 20.dp, 10.dp)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(8.dp, 0, 0, 0) }
+            isClickable = true; isFocusable = true
+        }
+        btnRow.addView(btnCancel)
+        btnRow.addView(btnSave)
+        root.addView(btnRow)
+
+        // Create dialog, constrain to 88% screen width, 75% height max
+        val dlg = androidx.appcompat.app.AlertDialog.Builder(ctx)
+            .setView(root)
+            .create()
+        dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        btnCancel.setOnClickListener { dlg.dismiss() }
+        btnSave.setOnClickListener {
+            dlg.dismiss()
+            savePdfInBackground(wv, safeTitle, pageUrl)
+        }
+
+        dlg.show()
+        val dm = resources.displayMetrics
+        dlg.window?.setLayout(
+            (dm.widthPixels * 0.88).toInt(),
+            (dm.heightPixels * 0.75).toInt()
+        )
+    }
+
+    @SuppressLint("WrongThread")
+    private fun savePdfInBackground(wv: android.webkit.WebView, safeTitle: String, pageUrl: String) {
         val stamp    = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-        val filename = "${title}_${stamp}.pdf"
-        val pageUrl  = wv.url ?: ""
-        val ctx = requireContext()
-
-        // 1. Show native Android print preview dialog (user can pick pages, paper size, etc.)
-        //    This handles rendering and any connected printer/PDF printer natively.
-        val pm = ctx.getSystemService(Context.PRINT_SERVICE) as android.print.PrintManager
-        pm.print(title, wv.createPrintDocumentAdapter(title),
-            android.print.PrintAttributes.Builder().build())
-
-        // 2. Simultaneously save a PDF copy to the app's printed_pdfs/ directory.
-        //    capturePicture renders the full page content into a Picture which we then
-        //    write to a PdfDocument. This copy is always saved regardless of what the
-        //    user does in the print dialog, so it appears under Downloads → Printed.
+        val filename = "${safeTitle}_${stamp}.pdf"
+        val ctx      = requireContext()
+        showBrToast("Saving PDF…")
         Thread {
             try {
                 @Suppress("DEPRECATION")
                 val picture = wv.capturePicture()
                 if (picture.width > 0 && picture.height > 0) {
                     val pdfDoc = android.graphics.pdf.PdfDocument()
-                    // Scale to A4-ish width (595pt) preserving aspect ratio
                     val scale  = 595f / picture.width
                     val pW = 595; val pH = (picture.height * scale).toInt().coerceAtLeast(1)
-                    val info = android.graphics.pdf.PdfDocument.PageInfo.Builder(pW, pH, 1).create()
-                    val page = pdfDoc.startPage(info)
+                    val info   = android.graphics.pdf.PdfDocument.PageInfo.Builder(pW, pH, 1).create()
+                    val page   = pdfDoc.startPage(info)
                     page.canvas.scale(scale, scale)
                     picture.draw(page.canvas)
                     pdfDoc.finishPage(page)
@@ -1474,12 +1615,16 @@ class BrowserDialogFragment : DialogFragment() {
                     activity?.runOnUiThread {
                         showBrToast("Saved \"${dest.name}\" in Printed PDFs")
                     }
+                } else {
+                    activity?.runOnUiThread { showBrToast("Could not capture page content") }
                 }
             } catch (e: Exception) {
                 activity?.runOnUiThread { showBrToast("PDF save error: ${e.message}") }
             }
         }.start()
     }
+
+
 
 
     // ──────────────────────────────────────────────────────────────────────────
