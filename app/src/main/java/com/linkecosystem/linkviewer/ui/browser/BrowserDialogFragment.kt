@@ -1432,97 +1432,53 @@ class BrowserDialogFragment : DialogFragment() {
 
     @SuppressLint("WrongThread")
     private fun printCurrentPage() {
-        val wv    = currentWebView() ?: return
+        val wv = currentWebView() ?: return
         val title = (wv.title?.replace(Regex("[^a-zA-Z0-9_\\- ]"), "")?.trim()?.take(80)
             ?: "page").ifBlank { "page" }
         val stamp    = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
         val filename = "${title}_${stamp}.pdf"
         val pageUrl  = wv.url ?: ""
-
         val ctx = requireContext()
-        val destDir = File(ctx.getExternalFilesDir(null), "printed_pdfs").also { it.mkdirs() }
-        val destFile = uniqueFile(destDir, filename)
 
-        // Use Android's PrintManager which renders a full native print-preview dialog.
-        // We supply a custom PrintDocumentAdapter that, after user confirms "Print",
-        // writes the rendered PDF bytes to our app storage instead of (only) the printer.
+        // 1. Show native Android print preview dialog (user can pick pages, paper size, etc.)
+        //    This handles rendering and any connected printer/PDF printer natively.
         val pm = ctx.getSystemService(Context.PRINT_SERVICE) as android.print.PrintManager
+        pm.print(title, wv.createPrintDocumentAdapter(title),
+            android.print.PrintAttributes.Builder().build())
 
-        val webPrintAdapter = wv.createPrintDocumentAdapter(title)
+        // 2. Simultaneously save a PDF copy to the app's printed_pdfs/ directory.
+        //    capturePicture renders the full page content into a Picture which we then
+        //    write to a PdfDocument. This copy is always saved regardless of what the
+        //    user does in the print dialog, so it appears under Downloads → Printed.
+        Thread {
+            try {
+                @Suppress("DEPRECATION")
+                val picture = wv.capturePicture()
+                if (picture.width > 0 && picture.height > 0) {
+                    val pdfDoc = android.graphics.pdf.PdfDocument()
+                    // Scale to A4-ish width (595pt) preserving aspect ratio
+                    val scale  = 595f / picture.width
+                    val pW = 595; val pH = (picture.height * scale).toInt().coerceAtLeast(1)
+                    val info = android.graphics.pdf.PdfDocument.PageInfo.Builder(pW, pH, 1).create()
+                    val page = pdfDoc.startPage(info)
+                    page.canvas.scale(scale, scale)
+                    picture.draw(page.canvas)
+                    pdfDoc.finishPage(page)
 
-        val savingAdapter = object : android.print.PrintDocumentAdapter() {
+                    val destDir = File(ctx.getExternalFilesDir(null), "printed_pdfs").also { it.mkdirs() }
+                    val dest    = uniqueFile(destDir, filename)
+                    FileOutputStream(dest).use { pdfDoc.writeTo(it) }
+                    pdfDoc.close()
 
-            override fun onLayout(
-                oldAttributes: android.print.PrintAttributes?,
-                newAttributes: android.print.PrintAttributes,
-                cancellationSignal: android.os.CancellationSignal?,
-                callback: LayoutResultCallback,
-                extras: android.os.Bundle?
-            ) {
-                webPrintAdapter.onLayout(oldAttributes, newAttributes, cancellationSignal, callback, extras)
-            }
-
-            override fun onWrite(
-                pages: Array<out android.print.PageRange>,
-                destination: android.os.ParcelFileDescriptor,
-                cancellationSignal: android.os.CancellationSignal?,
-                callback: WriteResultCallback
-            ) {
-                // Let the web adapter write to the printer destination,
-                // but also tee the bytes into our own file via a pipe.
-                val pipe = android.os.ParcelFileDescriptor.createPipe()
-                val readEnd  = pipe[0]
-                val writeEnd = pipe[1]
-
-                // Run web adapter write to writeEnd
-                webPrintAdapter.onWrite(pages, writeEnd, cancellationSignal, object : WriteResultCallback() {
-                    override fun onWriteFinished(writtenPages: Array<out android.print.PageRange>) {
-                        writeEnd.closeWithError(null)
-                        // Tee data from readEnd → both destination and our file
-                        try {
-                            val src  = java.io.FileInputStream(readEnd.fileDescriptor)
-                            val dst1 = java.io.FileOutputStream(destination.fileDescriptor)
-                            val dst2 = FileOutputStream(destFile)
-                            val buf  = ByteArray(8192)
-                            var n: Int
-                            while (src.read(buf).also { n = it } != -1) {
-                                dst1.write(buf, 0, n)
-                                dst2.write(buf, 0, n)
-                            }
-                            dst1.flush(); dst2.flush(); dst2.close()
-                            readEnd.close()
-
-                            // Record in app DB
-                            printedPdfDb.insert(pageUrl, destFile.name)
-                            activity?.runOnUiThread {
-                                showBrToast("Saved \"${destFile.name}\" in Printed PDFs")
-                            }
-                        } catch (e: Exception) {
-                            activity?.runOnUiThread { showBrToast("PDF save error: ${e.message}") }
-                        }
-                        callback.onWriteFinished(writtenPages)
+                    printedPdfDb.insert(pageUrl, dest.name)
+                    activity?.runOnUiThread {
+                        showBrToast("Saved \"${dest.name}\" in Printed PDFs")
                     }
-
-                    override fun onWriteFailed(error: CharSequence?) {
-                        writeEnd.closeWithError(error?.toString())
-                        readEnd.close()
-                        callback.onWriteFailed(error)
-                    }
-
-                    override fun onWriteCancelled() {
-                        writeEnd.closeWithError(null)
-                        readEnd.close()
-                        callback.onWriteCancelled()
-                    }
-                })
+                }
+            } catch (e: Exception) {
+                activity?.runOnUiThread { showBrToast("PDF save error: ${e.message}") }
             }
-
-            override fun onFinish() {
-                webPrintAdapter.onFinish()
-            }
-        }
-
-        pm.print(title, savingAdapter, android.print.PrintAttributes.Builder().build())
+        }.start()
     }
 
 
