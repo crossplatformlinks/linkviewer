@@ -10,6 +10,7 @@ data class DownloadEntry(
     val url: String,
     val filename: String,
     val sizeBytes: Long,
+    val receivedBytes: Long,
     val status: String,
     val completedAt: Long
 )
@@ -73,6 +74,7 @@ class BrowserDownloadDb(context: Context) :
                         url         = it.getString(it.getColumnIndexOrThrow("url")),
                         filename    = it.getString(it.getColumnIndexOrThrow("filename")),
                         sizeBytes   = it.getLong(it.getColumnIndexOrThrow("size_bytes")),
+                        receivedBytes = it.getLong(it.getColumnIndexOrThrow("received_bytes")),
                         status      = it.getString(it.getColumnIndexOrThrow("status")),
                         completedAt = it.getLong(it.getColumnIndexOrThrow("completed_at"))
                     )
