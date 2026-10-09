@@ -151,7 +151,6 @@ class MainActivity : AppCompatActivity() {
         appBarConfiguration = AppBarConfiguration(
             setOf(
                 R.id.libraryFragment,
-                R.id.recentFragment,
                 R.id.bookmarksFragment,
                 R.id.settingsFragment,
                 R.id.aboutFragment

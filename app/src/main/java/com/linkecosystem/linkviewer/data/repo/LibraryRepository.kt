@@ -214,6 +214,16 @@ class LibraryRepository(context: Context) {
 
     suspend fun clearRecentFiles() = documentDao.clearLastOpened()
 
+    suspend fun clearLastOpenedForIds(ids: Set<Long>) {
+        documentDao.clearLastOpenedForIds(ids.toList())
+    }
+
+    suspend fun restoreLastOpened(snapshot: List<Pair<Long, Long>>) {
+        snapshot.forEach { (id, time) ->
+            documentDao.setLastOpened(id, time)
+        }
+    }
+
     suspend fun resetAppData() {
         bookmarkDao.deleteAll()
         fileSettingsDao.deleteAll()

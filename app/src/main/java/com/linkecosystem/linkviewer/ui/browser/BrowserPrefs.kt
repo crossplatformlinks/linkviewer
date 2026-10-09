@@ -39,18 +39,30 @@ class BrowserPrefs(context: Context) {
         set(v) = prefs.edit().putInt(KEY_YT_ADS_BLOCKED, v).apply()
 
     var searchEngine: String
-        get() = prefs.getString(KEY_SEARCH_ENGINE, "Google") ?: "Google"
+        get() = prefs.getString(KEY_SEARCH_ENGINE, "Brave Search") ?: "Brave Search"
         set(v) = prefs.edit().putString(KEY_SEARCH_ENGINE, v).apply()
+
+    var enableZoomAll: Boolean
+        get() = prefs.getBoolean(KEY_ENABLE_ZOOM_ALL, true)
+        set(v) = prefs.edit().putBoolean(KEY_ENABLE_ZOOM_ALL, v).apply()
+
+    var blankHomepage: Boolean
+        get() = prefs.getBoolean(KEY_BLANK_HOMEPAGE, false)
+        set(v) = prefs.edit().putBoolean(KEY_BLANK_HOMEPAGE, v).apply()
+
+    var saveLocation: String
+        get() = prefs.getString(KEY_SAVE_LOCATION, "Downloads") ?: "Downloads"
+        set(v) = prefs.edit().putString(KEY_SAVE_LOCATION, v).apply()
 
     /** Build a fully-encoded search URL for the currently selected engine. */
     fun buildSearchUrl(query: String): String {
-        val template = SEARCH_ENGINES[searchEngine] ?: SEARCH_ENGINES["Google"]!!
-        return template.replace("%s", Uri.encode(query))
+        val template = SEARCH_ENGINES[searchEngine] ?: SEARCH_ENGINES["Brave Search"]!!
+        return template + Uri.encode(query)
     }
 
     companion object {
-        private const val KEY_BLOCK_ADS      = "block_ads"
-        private const val KEY_BLOCK_YT_ADS   = "block_yt_ads"
+        private const val KEY_BLOCK_ADS       = "block_ads"
+        private const val KEY_BLOCK_YT_ADS    = "block_yt_ads"
         private const val KEY_BLOCK_TRACKERS  = "block_trackers"
         private const val KEY_SHOW_FAB        = "show_fab"
         private const val KEY_FAB_CORNER      = "fab_corner"
@@ -58,19 +70,22 @@ class BrowserPrefs(context: Context) {
         private const val KEY_ADS_BLOCKED     = "ads_blocked_count"
         private const val KEY_YT_ADS_BLOCKED  = "yt_ads_blocked_count"
         private const val KEY_SEARCH_ENGINE   = "search_engine"
+        private const val KEY_ENABLE_ZOOM_ALL = "enable_zoom_all"
+        private const val KEY_BLANK_HOMEPAGE  = "blank_homepage"
+        private const val KEY_SAVE_LOCATION   = "save_location"
 
         const val CORNER_TOP_LEFT     = "top_left"
         const val CORNER_TOP_RIGHT    = "top_right"
         const val CORNER_BOTTOM_LEFT  = "bottom_left"
         const val CORNER_BOTTOM_RIGHT = "bottom_right"
 
+        // Spec §4: proper URL templates (no %s — appended directly)
         val SEARCH_ENGINES: LinkedHashMap<String, String> = linkedMapOf(
-            "Google"      to "https://www.google.com/search?q=%s",
-            "Bing"        to "https://www.bing.com/search?q=%s",
-            "DuckDuckGo"  to "https://duckduckgo.com/?q=%s",
-            "Brave Search" to "https://search.brave.com/search?q=%s",
-            "Startpage"   to "https://www.startpage.com/search?query=%s",
-            "Yahoo"       to "https://search.yahoo.com/search?p=%s"
+            "Brave Search" to "https://search.brave.com/search?q=",
+            "Bing"         to "https://www.bing.com/search?q=",
+            "Startpage"    to "https://www.startpage.com/do/search?q=",
+            "Google"       to "https://www.google.com/search?q=",
+            "DuckDuckGo"   to "https://duckduckgo.com/?q="
         )
     }
 }

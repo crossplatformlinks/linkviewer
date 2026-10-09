@@ -44,4 +44,32 @@
 
     <!-- AdMob banner background (must stay in the black family) -->
     <color name="ad_banner_bg">#000000</color>
+
+    <!-- ============ Browser Design Tokens (spec §1) ============ -->
+    <color name="br_bg">#0D0D10</color>
+    <color name="br_s1">#151518</color>
+    <color name="br_s2">#1C1C21</color>
+    <color name="br_s3">#27272D</color>
+    <color name="br_line">#2B2B32</color>
+    <color name="br_line_soft">#212127</color>
+    <color name="br_text">#F4F4F6</color>
+    <color name="br_muted">#8F8F99</color>
+    <color name="br_dim">#60606A</color>
+    <color name="br_accent">#FF6B1A</color>
+    <color name="br_accent_hi">#FF9052</color>
+    <color name="br_accent_ink">#1C0B00</color>
+    <color name="br_accent_soft">#24FF6B1A</color>
+    <color name="br_accent_line">#80FF6B1A</color>
+    <color name="br_danger">#FF7A7A</color>
+    <color name="br_ok">#5FD68F</color>
+    <!-- Private mode accent overrides -->
+    <color name="br_priv_accent">#A78BFA</color>
+    <color name="br_priv_accent_hi">#C4B2FF</color>
+    <color name="br_priv_accent_ink">#130A2E</color>
+    <color name="br_priv_accent_soft">#26A78BFA</color>
+    <color name="br_priv_accent_line">#80A78BFA</color>
+    <!-- Toast -->
+    <color name="br_toast_bg">#F4F4F6</color>
+    <color name="br_toast_text">#15151A</color>
+    <color name="br_toast_action">#C2410C</color>
 </resources>

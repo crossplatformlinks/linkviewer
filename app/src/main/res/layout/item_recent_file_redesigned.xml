@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/row_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:background="@drawable/bg_recent_row"
+    android:paddingStart="12dp"
+    android:paddingTop="11dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="11dp">
+
+    <ImageView
+        android:id="@+id/cb"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_checkbox"
+        android:src="@drawable/ic_check_small"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:tint="@color/black" />
+
+    <FrameLayout
+        android:id="@+id/pdf_wrap"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toEndOf="@id/cb"
+        app:layout_goneMarginStart="0dp"
+        android:layout_marginStart="12dp"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="40dp"
+            android:layout_height="50dp"
+            android:background="@drawable/ic_pdf_bg">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginTop="6dp"
+                android:src="@drawable/ic_pdf_mark"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
+                android:background="#E5342B"
+                android:fontFamily="@font/jetbrains_mono"
+                android:gravity="center"
+                android:letterSpacing="0.02"
+                android:text="PDF"
+                android:textColor="@color/black"
+                android:textSize="8sp"
+                app:layout_constraintBottom_toBottomOf="parent" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <TextView
+            android:id="@+id/pdf_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="-5dp"
+            android:layout_marginEnd="-7dp"
+            android:background="@drawable/bg_pdf_badge"
+            android:fontFamily="@font/jetbrains_mono"
+            android:paddingHorizontal="5dp"
+            android:paddingVertical="2dp"
+            android:textColor="#E5342B"
+            android:textSize="7sp"
+            tools:text="26" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/kebab"
+        app:layout_constraintStart_toEndOf="@id/pdf_wrap"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <TextView
+            android:id="@+id/row_fname"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/inter"
+            android:singleLine="true"
+            android:textColor="@color/text_primary"
+            android:textSize="13.5sp"
+            tools:text="0. Normal chest radiology.pdf" />
+
+        <TextView
+            android:id="@+id/row_fmeta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:fontFamily="@font/jetbrains_mono"
+            android:textColor="@color/text_faint"
+            android:textSize="10sp"
+            tools:text="26 pg · opened Tue" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/kebab"
+        android:layout_width="36dp"
+        android:layout_height="40dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_dots_vertical"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:tint="@color/text_dim" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

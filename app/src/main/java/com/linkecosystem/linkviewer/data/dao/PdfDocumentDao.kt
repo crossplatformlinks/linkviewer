@@ -52,6 +52,9 @@ interface PdfDocumentDao {
     @Query("UPDATE pdf_documents SET last_opened = 0")
     suspend fun clearLastOpened()
 
+    @Query("UPDATE pdf_documents SET last_opened = 0 WHERE id IN (:ids)")
+    suspend fun clearLastOpenedForIds(ids: List<Long>)
+
     @Query("DELETE FROM pdf_documents")
     suspend fun deleteAll()
 

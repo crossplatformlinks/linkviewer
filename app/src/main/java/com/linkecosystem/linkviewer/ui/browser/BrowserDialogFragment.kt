@@ -6,15 +6,24 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
-import android.os.Message
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.*
+import android.view.animation.AnimationUtils
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.webkit.*
-import android.widget.FrameLayout
-import android.widget.Toast
+import android.widget.*
 import androidx.core.view.isVisible
 import androidx.fragment.app.DialogFragment
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.linkecosystem.linkviewer.MainActivity
 import com.linkecosystem.linkviewer.R
 import com.linkecosystem.linkviewer.databinding.FragmentBrowserDialogBinding
@@ -23,9 +32,8 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import kotlin.math.max
+import java.util.*
+import kotlin.math.abs
 
 class BrowserDialogFragment : DialogFragment() {
 
@@ -38,47 +46,50 @@ class BrowserDialogFragment : DialogFragment() {
     private lateinit var printedPdfDb: BrowserPrintedPdfDb
     private lateinit var prefs: BrowserPrefs
 
-    private lateinit var tabAdapter: TabAdapter
-
-    // Tab state — these must survive hide/show cycles (minimize = hide, not destroy)
+    // ── Tab state ─────────────────────────────────────────────────────────────
     private val tabs = mutableListOf<BrowserTab>()
     private var currentTabIndex = -1
+
+    // ── UI state ──────────────────────────────────────────────────────────────
+    private var showingPrivateTabs = false
+    private var activePanel: View? = null   // currently visible panel
+    private var pageBlockedCount = 0        // per-page blocked counter
+
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var zoomBadgeRunnable: Runnable? = null
 
     companion object {
         const val TAG = "BrowserDialogFragment"
         private const val EXTRA_URL = "extra_url"
 
-        // Remember session size
         var sessionWidthPx = -1
         var sessionHeightPx = -1
 
-        fun newInstance(url: String? = null): BrowserDialogFragment {
-            return BrowserDialogFragment().apply {
-                arguments = Bundle().apply {
-                    if (url != null) putString(EXTRA_URL, url)
-                }
-            }
+        fun newInstance(url: String? = null) = BrowserDialogFragment().apply {
+            arguments = Bundle().apply { if (url != null) putString(EXTRA_URL, url) }
         }
     }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Lifecycle
+    // ──────────────────────────────────────────────────────────────────────────
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setStyle(STYLE_NO_TITLE, R.style.BrowserDialogTheme)
 
-        historyDb     = BrowserHistoryDb(requireContext())
-        bookmarkDb    = BrowserBookmarkDb(requireContext())
-        downloadDb    = BrowserDownloadDb(requireContext())
-        printedPdfDb  = BrowserPrintedPdfDb(requireContext())
-        prefs         = BrowserPrefs(requireContext())
+        historyDb    = BrowserHistoryDb(requireContext())
+        bookmarkDb   = BrowserBookmarkDb(requireContext())
+        downloadDb   = BrowserDownloadDb(requireContext())
+        printedPdfDb = BrowserPrintedPdfDb(requireContext())
+        prefs        = BrowserPrefs(requireContext())
 
         AdBlocker.isAdBlockEnabled      = prefs.blockAds
         AdBlocker.isYtAdBlockEnabled    = prefs.blockYtAds
         AdBlocker.isTrackerBlockEnabled = prefs.blockTrackers
     }
 
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
-    ): View {
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentBrowserDialogBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -86,99 +97,95 @@ class BrowserDialogFragment : DialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        setupHomeScreen()
-        setupInteractions()
-        setupMenuOverlay()
+        setupGrabHandle()
         setupResizeHandle()
-
-        // Auto-hide destination_container when its back stack empties
-        childFragmentManager.addOnBackStackChangedListener {
-            if (childFragmentManager.backStackEntryCount == 0) {
-                binding.destinationContainer.isVisible = false
-            }
-        }
+        setupHeader()
+        setupOmnibox()
+        setupFindBar()
+        setupBottomNav()
+        setupSwipeRefresh()
+        setupErrorLayout()
+        setupHomeScreen()
+        setupPanels()
+        setupPageMenu()
+        setupProtectionPopover()
+        setupMainMenuSheet()
 
         if (savedInstanceState != null) {
-            val urls = savedInstanceState.getStringArrayList("tabUrls")
-            val titles = savedInstanceState.getStringArrayList("tabTitles")
+            val urls     = savedInstanceState.getStringArrayList("tabUrls")
+            val titles   = savedInstanceState.getStringArrayList("tabTitles")
             val privates = savedInstanceState.getBooleanArray("tabPrivates")
-            val current = savedInstanceState.getInt("currentTabIndex", -1)
-            
+            val current  = savedInstanceState.getInt("currentTabIndex", -1)
             if (urls != null && titles != null && privates != null && current >= 0) {
                 tabs.clear()
                 for (i in urls.indices) {
-                    val wv = WebView(requireContext())
+                    val wv  = WebView(requireContext())
                     setupWebView(wv, privates[i])
-                    val tab = BrowserTab(webView = wv, isPrivate = privates[i], title = titles[i], url = urls[i])
-                    tabs.add(tab)
+                    tabs.add(BrowserTab(webView = wv, isPrivate = privates[i], title = titles[i], url = urls[i]))
                     if (urls[i].isNotEmpty()) wv.loadUrl(urls[i])
                 }
                 showTab(current)
-            } else {
-                addNewTab(arguments?.getString(EXTRA_URL), isPrivate = false)
+                return
             }
-        } else if (tabs.isEmpty()) {
-            addNewTab(arguments?.getString(EXTRA_URL), isPrivate = false)
-        } else {
-            showTab(currentTabIndex)
         }
+        if (tabs.isEmpty()) addNewTab(arguments?.getString(EXTRA_URL), isPrivate = false)
+        else showTab(currentTabIndex)
     }
 
     override fun onStart() {
         super.onStart()
         val window = dialog?.window ?: return
-
-        val displayMetrics = resources.displayMetrics
-        val screenW = displayMetrics.widthPixels
-        val screenH = displayMetrics.heightPixels
-
-        val w = if (sessionWidthPx > 0) sessionWidthPx else (screenW * 0.90).toInt()
-        val h = if (sessionHeightPx > 0) sessionHeightPx else (screenH * 0.75).toInt()
-
+        val dm     = resources.displayMetrics
+        val w = if (sessionWidthPx  > 0) sessionWidthPx  else (dm.widthPixels  * 0.90).toInt()
+        val h = if (sessionHeightPx > 0) sessionHeightPx else (dm.heightPixels * 0.75).toInt()
         window.setLayout(w, h)
         window.setGravity(Gravity.CENTER)
     }
 
-    // ── Resize ────────────────────────────────────────────────────────────────
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList("tabUrls",    ArrayList(tabs.map { it.url }))
+        outState.putStringArrayList("tabTitles",  ArrayList(tabs.map { it.title }))
+        outState.putBooleanArray("tabPrivates",   BooleanArray(tabs.size) { tabs[it].isPrivate })
+        outState.putInt("currentTabIndex", currentTabIndex)
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        if (isRemoving) {
+            for (tab in tabs) { tab.webView.stopLoading(); tab.webView.destroy() }
+            tabs.clear(); currentTabIndex = -1
+        }
+        _binding = null
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Grab handle drag
+    // ──────────────────────────────────────────────────────────────────────────
+
     @SuppressLint("ClickableViewAccessibility")
-    private fun setupResizeHandle() {
-        var isResizing = false
-        var startX = 0f; var startY = 0f
-        var startW = 0; var startH = 0
-
-        val displayMetrics = resources.displayMetrics
-        val minW = (displayMetrics.widthPixels * 0.40).toInt()
-        val minH = (displayMetrics.heightPixels * 0.50).toInt()
-        val maxW = (displayMetrics.widthPixels * 0.95).toInt()
-        val maxH = (displayMetrics.heightPixels * 0.95).toInt()
-
-        binding.resizeHandle.setOnTouchListener { _, event ->
+    private fun setupGrabHandle() {
+        var downX = 0f; var downY = 0f
+        var winX  = 0f; var winY  = 0f
+        binding.grabHandleArea.setOnTouchListener { _, event ->
             val window = dialog?.window ?: return@setOnTouchListener false
-
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    isResizing = true
-                    startX = event.rawX; startY = event.rawY
-                    startW = window.attributes.width
-                    startH = window.attributes.height
+                    downX = event.rawX; downY = event.rawY
+                    winX  = window.attributes.x.toFloat()
+                    winY  = window.attributes.y.toFloat()
+                    binding.grabPill.setBackgroundColor(requireContext().getColor(R.color.br_dim))
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (isResizing) {
-                        val dx = event.rawX - startX
-                        val dy = event.rawY - startY
-                        val newW = (startW + dx * 2).toInt().coerceIn(minW, maxW)
-                        val newH = (startH + dy * 2).toInt().coerceIn(minH, maxH)
-                        window.setLayout(newW, newH)
-                    }
+                    val attrs = window.attributes
+                    attrs.x = (winX + event.rawX - downX).toInt()
+                    attrs.y = (winY + event.rawY - downY).toInt()
+                    window.attributes = attrs
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (isResizing) {
-                        sessionWidthPx = window.attributes.width
-                        sessionHeightPx = window.attributes.height
-                    }
-                    isResizing = false
+                    binding.grabPill.setBackgroundColor(requireContext().getColor(R.color.br_line))
                     true
                 }
                 else -> false
@@ -186,22 +193,59 @@ class BrowserDialogFragment : DialogFragment() {
         }
     }
 
-    // ── Minimize / Close ─────────────────────────────────────────────────────
-    //
-    // IMPORTANT: minimize() must ONLY hide the dialog window — it must NOT
-    // destroy the fragment, tabs, or WebViews. The fragment remains attached
-    // and alive; only the window surface is hidden. Calling dismiss() or
-    // dismissAllowingStateLoss() here would be wrong; only closeBrowser() does that.
-    //
+    // ──────────────────────────────────────────────────────────────────────────
+    // Resize handle
+    // ──────────────────────────────────────────────────────────────────────────
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupResizeHandle() {
+        val dm   = resources.displayMetrics
+        val minW = (dm.widthPixels  * 0.35).toInt().coerceAtLeast(300.dp)
+        val minH = (dm.heightPixels * 0.45).toInt().coerceAtLeast(420.dp)
+        val maxW = (dm.widthPixels  * 0.97).toInt()
+        val maxH = (dm.heightPixels * 0.97).toInt()
+
+        var startX = 0f; var startY = 0f; var startW = 0; var startH = 0
+
+        binding.resizeHandle.setOnTouchListener { _, event ->
+            val window = dialog?.window ?: return@setOnTouchListener false
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = event.rawX; startY = event.rawY
+                    startW = window.attributes.width; startH = window.attributes.height; true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val newW = (startW + event.rawX - startX).toInt().coerceIn(minW, maxW)
+                    val newH = (startH + event.rawY - startY).toInt().coerceIn(minH, maxH)
+                    window.setLayout(newW, newH); true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    sessionWidthPx  = window.attributes.width
+                    sessionHeightPx = window.attributes.height; true
+                }
+                else -> false
+            }
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Header buttons
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun setupHeader() {
+        binding.btnMinimize.setOnClickListener { minimize() }
+        binding.btnClose.setOnClickListener { closeBrowser() }
+        binding.btnTabs.setOnClickListener { togglePanel(binding.panelTabs) }
+    }
+
     fun restoreFromMinimize(url: String?) {
         dialog?.show()
         if (url != null) addNewTab(url, false)
     }
 
     private fun minimize() {
-        val ma = activity as? MainActivity
-        ma?.onBrowserMinimized()
-        dialog?.hide()          // hides window only — fragment + tabs stay alive
+        (activity as? MainActivity)?.onBrowserMinimized()
+        dialog?.hide()
     }
 
     private fun closeBrowser() {
@@ -209,92 +253,893 @@ class BrowserDialogFragment : DialogFragment() {
         (activity as? MainActivity)?.onBrowserClosed()
     }
 
-    // ── Home screen ──────────────────────────────────────────────────────────
-    private fun setupHomeScreen() {
-        binding.urlInputHome.setOnEditorActionListener { _, actionId, _ ->
+    // ──────────────────────────────────────────────────────────────────────────
+    // Omnibox
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun setupOmnibox() {
+        binding.urlInput.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                // Select all + show full URL
+                binding.urlInput.selectAll()
+                val wv = currentWebView()
+                if (wv?.url != null) binding.urlInput.setText(wv.url)
+                showSuggestions()
+            } else {
+                hideSuggestions()
+                restoreOmniboxDisplay()
+            }
+        }
+
+        binding.urlInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (binding.urlInput.hasFocus()) updateSuggestions(s?.toString() ?: "")
+            }
+        })
+
+        binding.urlInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_SEARCH) {
-                val raw = binding.urlInputHome.text.toString().trim()
-                if (raw.isNotEmpty()) {
-                    val url = resolveUrl(raw)
-                    navigateTo(url)
-                    hideKeyboard(binding.urlInputHome)
-                }
+                val raw = binding.urlInput.text.toString().trim()
+                if (raw.isNotEmpty()) { navigateTo(resolveUrl(raw)); hideKeyboard(binding.urlInput) }
                 true
             } else false
         }
+
+        binding.btnStop.setOnClickListener { currentWebView()?.stopLoading() }
+
+        binding.btnShield.setOnClickListener { toggleProtectionPopover() }
+
+        // Home screen search button focuses omnibox
+        binding.homeSearchBtn.setOnClickListener {
+            binding.urlInput.requestFocus()
+            showKeyboard(binding.urlInput)
+        }
     }
 
-    private fun resolveUrl(raw: String) = when {
-        raw.startsWith("http://") || raw.startsWith("https://") -> raw
-        raw.contains(".") && !raw.contains(" ")                 -> "https://$raw"
-        else                                                     -> prefs.buildSearchUrl(raw)
+    private fun resolveUrl(raw: String): String {
+        return when {
+            raw.startsWith("http://") || raw.startsWith("https://") -> raw
+            !raw.contains(" ") && raw.contains(".") -> "https://$raw"
+            else -> {
+                val engines = mapOf(
+                    "Brave Search" to "https://search.brave.com/search?q=",
+                    "Google"       to "https://www.google.com/search?q=",
+                    "Bing"         to "https://www.bing.com/search?q=",
+                    "DuckDuckGo"   to "https://duckduckgo.com/?q=",
+                    "Startpage"    to "https://www.startpage.com/do/search?q="
+                )
+                val template = engines[prefs.searchEngine] ?: engines["Brave Search"]!!
+                template + Uri.encode(raw)
+            }
+        }
     }
 
-    private fun hideKeyboard(v: View) {
-        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-        imm.hideSoftInputFromWindow(v.windowToken, 0)
+    private fun restoreOmniboxDisplay() {
+        val wv = currentWebView()
+        if (wv?.url.isNullOrEmpty() || !wv!!.isVisible) {
+            binding.urlInput.setText("")
+        } else {
+            // Show just the host
+            try {
+                val host = Uri.parse(wv.url).host ?: wv.url
+                binding.urlInput.setText(host)
+            } catch (e: Exception) {
+                binding.urlInput.setText(wv.url)
+            }
+        }
     }
 
-    // ── Tab Management ───────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────
+    // Suggestions layer
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun showSuggestions() {
+        binding.suggestionsLayer.isVisible = true
+        updateSuggestions(binding.urlInput.text?.toString() ?: "")
+    }
+
+    private fun hideSuggestions() {
+        binding.suggestionsLayer.isVisible = false
+    }
+
+    private fun updateSuggestions(query: String) {
+        val container = binding.suggestionsContainer
+        container.removeAllViews()
+        val ctx = requireContext()
+        val isPrivate = currentTab()?.isPrivate == true
+
+        if (query.isEmpty()) {
+            // Header
+            val header = TextView(ctx).apply {
+                text = if (isPrivate) "Bookmarks" else "Recent"
+                setTextColor(ctx.getColor(R.color.br_muted))
+                textSize = 12.5f
+                setPadding(4.dp, 8.dp, 4.dp, 6.dp)
+            }
+            container.addView(header)
+
+            val entries = if (isPrivate) bookmarkDb.getAll().take(4) else historyDb.getRecent(4)
+            if (entries.isEmpty()) {
+                addEmptySuggestion(container)
+            } else {
+                for (e in entries) {
+                    when (e) {
+                        is BookmarkEntry  -> addSuggestionRow(container, e.title, e.url, false, e.url)
+                        is HistoryEntry   -> addSuggestionRow(container, e.title, e.url, true, e.url)
+                    }
+                }
+            }
+        } else {
+            // First row: search / go-to
+            val isUrl = !query.contains(" ") && query.contains(".")
+            addSearchRow(container, query, isUrl)
+
+            // Bookmarks
+            val bmarks = bookmarkDb.getAll().filter {
+                it.title.contains(query, ignoreCase = true) || it.url.contains(query, ignoreCase = true)
+            }.take(5)
+            for (b in bmarks) addSuggestionRow(container, b.title, b.url, false, b.url)
+
+            // History (not for private)
+            if (!isPrivate) {
+                val hist = historyDb.getRecent(150).filter {
+                    it.title.contains(query, ignoreCase = true) || it.url.contains(query, ignoreCase = true)
+                }.take(5 - bmarks.size)
+                for (h in hist) addSuggestionRow(container, h.title, h.url, true, h.url)
+            }
+        }
+    }
+
+    private fun addEmptySuggestion(container: LinearLayout) {
+        val v = TextView(requireContext()).apply {
+            text = "Suggestions from your bookmarks and history show up here."
+            setTextColor(requireContext().getColor(R.color.br_dim))
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(8.dp, 24.dp, 8.dp, 8.dp)
+        }
+        container.addView(v)
+    }
+
+    private fun addSearchRow(container: LinearLayout, query: String, isUrl: Boolean) {
+        val ctx = requireContext()
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(8.dp, 10.dp, 8.dp, 10.dp)
+            setBackgroundColor(ctx.getColor(R.color.br_accent_soft))
+            isClickable = true; isFocusable = true
+        }
+        val tile = FrameLayout(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(38.dp, 38.dp)
+            setBackgroundResource(R.drawable.bg_br_favicon_tile)
+        }
+        val icon = ImageView(ctx).apply {
+            layoutParams = FrameLayout.LayoutParams(20.dp, 20.dp, Gravity.CENTER)
+            setImageResource(R.drawable.ic_search)
+            setColorFilter(ctx.getColor(R.color.br_muted))
+        }
+        tile.addView(icon)
+        row.addView(tile)
+
+        val textBlock = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(12.dp, 0, 0, 0) }
+        }
+        val line1 = TextView(ctx).apply {
+            text = if (isUrl) "Go to ${Uri.parse("https://$query").host ?: query}" else "Search for \"$query\""
+            setTextColor(ctx.getColor(R.color.br_text)); textSize = 14.5f; setTypeface(null, android.graphics.Typeface.BOLD)
+            ellipsize = android.text.TextUtils.TruncateAt.END; maxLines = 1
+        }
+        val line2 = TextView(ctx).apply {
+            text = if (isUrl) "https://$query" else prefs.searchEngine
+            setTextColor(ctx.getColor(R.color.br_muted)); textSize = 12.5f
+            ellipsize = android.text.TextUtils.TruncateAt.END; maxLines = 1
+        }
+        textBlock.addView(line1); textBlock.addView(line2)
+        row.addView(textBlock)
+
+        row.setOnClickListener {
+            navigateTo(resolveUrl(query))
+            hideSuggestions(); hideKeyboard(binding.urlInput)
+        }
+        container.addView(row)
+    }
+
+    private fun addSuggestionRow(container: LinearLayout, title: String, sub: String, isHistory: Boolean, fillUrl: String) {
+        val ctx = requireContext()
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(8.dp, 10.dp, 8.dp, 10.dp)
+            isClickable = true; isFocusable = true
+        }
+        val tile = FrameLayout(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(38.dp, 38.dp)
+            setBackgroundResource(R.drawable.bg_br_favicon_tile)
+        }
+        val icon = ImageView(ctx).apply {
+            layoutParams = FrameLayout.LayoutParams(18.dp, 18.dp, Gravity.CENTER)
+            setImageResource(if (isHistory) R.drawable.ic_history else R.drawable.ic_bookmark)
+            setColorFilter(ctx.getColor(R.color.br_muted))
+        }
+        tile.addView(icon)
+        row.addView(tile)
+
+        val textBlock = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(12.dp, 0, 0, 0) }
+        }
+        val t = TextView(ctx).apply {
+            text = title; setTextColor(ctx.getColor(R.color.br_text))
+            textSize = 14.5f; setTypeface(null, android.graphics.Typeface.BOLD)
+            ellipsize = android.text.TextUtils.TruncateAt.END; maxLines = 1
+        }
+        val s = TextView(ctx).apply {
+            text = sub; setTextColor(ctx.getColor(R.color.br_muted))
+            textSize = 12.5f
+            ellipsize = android.text.TextUtils.TruncateAt.END; maxLines = 1
+        }
+        textBlock.addView(t); textBlock.addView(s)
+        row.addView(textBlock)
+
+        // Arrow-up-left fill button
+        val fillBtn = ImageView(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(32.dp, 32.dp)
+            setImageResource(R.drawable.ic_arrow_forward)
+            setColorFilter(ctx.getColor(R.color.br_dim))
+            setOnClickListener { binding.urlInput.setText(fillUrl) }
+        }
+        row.addView(fillBtn)
+
+        row.setOnClickListener {
+            navigateTo(fillUrl)
+            hideSuggestions(); hideKeyboard(binding.urlInput)
+        }
+        container.addView(row)
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Find bar
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun setupFindBar() {
+        binding.btnFindClose.setOnClickListener { closeFindBar() }
+        binding.btnFindNext.setOnClickListener {
+            currentWebView()?.findNext(true)
+        }
+        binding.btnFindPrev.setOnClickListener {
+            currentWebView()?.findNext(false)
+        }
+        binding.findInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                currentWebView()?.findAllAsync(s?.toString() ?: "")
+            }
+        })
+    }
+
+    private fun openFindBar() {
+        hidePageMenu()
+        binding.findBar.isVisible = true
+        binding.findInput.requestFocus()
+        showKeyboard(binding.findInput)
+    }
+
+    private fun closeFindBar() {
+        binding.findBar.isVisible = false
+        currentWebView()?.clearMatches()
+        hideKeyboard(binding.findInput)
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Bottom navigation
+    // ──────────────────────────────────────────────────────────────────────────
+    private fun setupSwipeRefresh() {
+        binding.swipeRefresh.setColorSchemeColors(requireContext().getColor(R.color.br_accent))
+        binding.swipeRefresh.setProgressBackgroundColorSchemeColor(requireContext().getColor(R.color.br_bg))
+        binding.swipeRefresh.setOnRefreshListener {
+            currentWebView()?.reload()
+        }
+    }
+
+    private fun setupErrorLayout() {
+        binding.btnErrorReload.setOnClickListener {
+            binding.errorLayout.isVisible = false
+            binding.webviewContainer.isVisible = true
+            currentWebView()?.reload()
+        }
+    }
+
+
+    private fun setupBottomNav() {
+        binding.btnBack.setOnClickListener {
+            if (activePanel != null) { hideAllPanels(); return@setOnClickListener }
+            val wv = currentWebView()
+            if (wv?.canGoBack() == true) wv.goBack()
+            else if (wv?.isVisible == true) showHome()
+        }
+        binding.btnForward.setOnClickListener {
+            currentWebView()?.let { if (it.canGoForward()) it.goForward() }
+        }
+        binding.btnHome.setOnClickListener {
+            hideAllPanels(); showHome()
+        }
+        binding.btnDownloads.setOnClickListener { togglePanel(binding.panelDownloads) }
+        binding.btnNavMenu.setOnClickListener { showMainMenuSheet() }
+    }
+
+    private fun updateNavButtons() {
+        val wv = currentWebView()
+        val onPage = wv?.isVisible == true
+        binding.btnBack.alpha    = if (onPage && wv!!.canGoBack())    1f else 0.28f
+        binding.btnForward.alpha = if (onPage && wv!!.canGoForward()) 1f else 0.28f
+
+        val onHome = !onPage
+        binding.iconHome.setColorFilter(
+            requireContext().getColor(if (onHome && activePanel == null) R.color.br_accent else R.color.br_muted)
+        )
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Home screen
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun setupHomeScreen() {
+        // Home bookmarks grid — 4 columns
+        val layoutMgr = GridLayoutManager(requireContext(), 4)
+        binding.homeBookmarksGrid.layoutManager = layoutMgr
+        refreshHomeBookmarks()
+    }
+
+    private fun refreshHomeBookmarks() {
+        val bookmarks = bookmarkDb.getAll()
+        if (bookmarks.isEmpty()) {
+            binding.homeBookmarksEmpty.isVisible = true
+            binding.homeBookmarksGrid.isVisible  = false
+        } else {
+            binding.homeBookmarksEmpty.isVisible = false
+            binding.homeBookmarksGrid.isVisible  = true
+            binding.homeBookmarksGrid.adapter = HomeBookmarkAdapter(bookmarks.take(8)) { url ->
+                navigateTo(url)
+            }
+        }
+    }
+
+    private fun showHome() {
+        val tab = currentTab() ?: return
+        tab.url = ""
+        currentWebView()?.isVisible = false
+        binding.homeLayout.isVisible = true
+        binding.urlInput.setText("")
+        refreshHomeBookmarks()
+        updateNavButtons()
+        updateShieldIcon()
+
+        // Private mode adjustments
+        val isPrivate = tab.isPrivate
+        binding.homeLogoIcon.setImageResource(if (isPrivate) R.drawable.ic_night else R.drawable.ic_link)
+        binding.homeTitle.text = if (isPrivate) "Private browsing" else "Link Browser"
+        binding.homePrivateSub.isVisible = isPrivate
+        binding.homeBookmarksGrid.isVisible = !isPrivate
+        binding.homeBookmarksEmpty.isVisible = !isPrivate
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Panels (tabs, bookmarks, history, downloads, settings)
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun setupPanels() {
+        // Tabs panel
+        binding.btnTabsBack.setOnClickListener { hideAllPanels() }
+        binding.btnCloseAllTabs.setOnClickListener { closeAllTabsOfCurrentMode() }
+        binding.segNormal.setOnClickListener { showingPrivateTabs = false; refreshTabPanel() }
+        binding.segPrivate.setOnClickListener { showingPrivateTabs = true; refreshTabPanel() }
+        binding.btnNewTab.setOnClickListener { hideAllPanels(); addNewTab(null, false) }
+        binding.btnNewPrivateTab.setOnClickListener { hideAllPanels(); addNewTab(null, true) }
+
+        // Bookmarks panel
+        binding.btnBookmarksBack.setOnClickListener { hideAllPanels() }
+
+        // History panel
+        binding.btnHistoryBack.setOnClickListener { hideAllPanels() }
+        binding.btnClearHistory.setOnClickListener { confirmClearHistory() }
+
+        // Downloads panel
+        binding.btnDownloadsBack.setOnClickListener { hideAllPanels() }
+        binding.segDlFiles.setOnClickListener { refreshDownloadsFiles() }
+        binding.segDlPrinted.setOnClickListener { refreshDownloadsPrinted() }
+
+        // Settings panel
+        binding.btnSettingsBack.setOnClickListener { hideAllPanels() }
+        setupSettingsPanel()
+    }
+
+    private fun togglePanel(panel: View) {
+        if (activePanel == panel) hideAllPanels()
+        else showPanel(panel)
+    }
+
+    private fun showPanel(panel: View) {
+        hideAllPanels()
+        activePanel = panel
+        panel.isVisible = true
+
+        // Slide-up + fade animation
+        panel.translationY = 14f.dp
+        panel.alpha = 0f
+        panel.animate().translationY(0f).alpha(1f).setDuration(260).start()
+
+        // Refresh content based on panel
+        when (panel) {
+            binding.panelTabs      -> { showingPrivateTabs = false; refreshTabPanel() }
+            binding.panelBookmarks -> refreshBookmarksPanel()
+            binding.panelHistory   -> refreshHistoryPanel()
+            binding.panelDownloads -> { refreshDownloadsFiles() }
+        }
+
+        updateNavButtons()
+        updateDownloadsTint()
+    }
+
+    private fun hideAllPanels() {
+        listOf(binding.panelTabs, binding.panelBookmarks, binding.panelHistory,
+               binding.panelDownloads, binding.panelSettings).forEach { it.isVisible = false }
+        activePanel = null
+        updateNavButtons()
+        updateDownloadsTint()
+    }
+
+    // ── Tab panel ─────────────────────────────────────────────────────────────
+
+    private fun refreshTabPanel() {
+        val normalTabs  = tabs.filter { !it.isPrivate }
+        val privateTabs = tabs.filter { it.isPrivate }
+
+        // Segment labels
+        binding.segNormal.text  = "Tabs ${normalTabs.size}"
+        binding.segPrivate.text = "Private ${privateTabs.size}"
+
+        // Segment highlighting
+        if (showingPrivateTabs) {
+            binding.segPrivate.setBackgroundResource(R.drawable.bg_br_seg_selected)
+            binding.segNormal.setBackgroundColor(Color.TRANSPARENT)
+        } else {
+            binding.segNormal.setBackgroundResource(R.drawable.bg_br_seg_selected)
+            binding.segPrivate.setBackgroundColor(Color.TRANSPARENT)
+        }
+
+        val displayTabs = if (showingPrivateTabs) privateTabs else normalTabs
+        binding.btnCloseAllTabs.isVisible = displayTabs.isNotEmpty()
+
+        // Show "Close all" or hide
+        val layoutMgr = GridLayoutManager(requireContext(), 2)
+        binding.tabsGrid.layoutManager = layoutMgr
+        binding.tabsGrid.adapter = BrTabAdapter(
+            tabs       = displayTabs,
+            activeTab  = currentTab(),
+            onSelected = { tab ->
+                val idx = tabs.indexOf(tab)
+                hideAllPanels(); showTab(idx)
+            },
+            onClosed = { tab ->
+                val idx = tabs.indexOf(tab)
+                closeTab(idx)
+            }
+        )
+    }
+
+    private fun closeAllTabsOfCurrentMode() {
+        val toClose = tabs.filter { it.isPrivate == showingPrivateTabs }.toList()
+        for (tab in toClose) {
+            val idx = tabs.indexOf(tab)
+            if (idx >= 0) closeTab(idx)
+        }
+        if (tabs.isEmpty()) { closeBrowser(); return }
+        refreshTabPanel()
+    }
+
+    // ── Bookmarks panel ───────────────────────────────────────────────────────
+
+    private fun refreshBookmarksPanel() {
+        val bookmarks = bookmarkDb.getAll()
+        binding.bookmarksEmpty.isVisible = bookmarks.isEmpty()
+        binding.bookmarksList.isVisible  = bookmarks.isNotEmpty()
+        if (bookmarks.isEmpty()) return
+
+        binding.bookmarksList.layoutManager = LinearLayoutManager(requireContext())
+        binding.bookmarksList.adapter = BrBookmarkAdapter(bookmarks,
+            onClick = { url -> hideAllPanels(); navigateTo(url) },
+            onDelete = { bookmark ->
+                showConfirmDialog(
+                    title   = "Remove bookmark?",
+                    body    = "\"${bookmark.title}\" will be removed from your bookmarks.",
+                    action  = "Remove"
+                ) {
+                    bookmarkDb.remove(bookmark.url)
+                    showBrToast("Bookmark removed")
+                    refreshBookmarksPanel()
+                }
+            }
+        )
+    }
+
+    // ── History panel ─────────────────────────────────────────────────────────
+
+    private fun refreshHistoryPanel() {
+        val history = historyDb.getRecent(150)
+        binding.historyEmpty.isVisible = history.isEmpty()
+        binding.historyList.isVisible  = history.isNotEmpty()
+        if (history.isEmpty()) return
+
+        binding.historyList.layoutManager = LinearLayoutManager(requireContext())
+        binding.historyList.adapter = BrHistoryAdapter(history,
+            onClick = { url -> hideAllPanels(); navigateTo(url) }
+        )
+    }
+
+    private fun confirmClearHistory() {
+        showConfirmDialog("Clear history?", "All browsing history will be removed.", "Clear") {
+            historyDb.clearAll()
+            android.webkit.CookieManager.getInstance().removeAllCookies(null)
+            WebStorage.getInstance().deleteAllData()
+            showBrToast("History & cache cleared")
+            refreshHistoryPanel()
+        }
+    }
+
+    // ── Downloads panel ───────────────────────────────────────────────────────
+
+    private var showingDownloadFiles = true
+
+    private fun refreshDownloadsFiles() {
+        showingDownloadFiles = true
+        binding.segDlFiles.setBackgroundResource(R.drawable.bg_br_seg_selected)
+        binding.segDlPrinted.setBackgroundColor(Color.TRANSPARENT)
+
+        val downloads = downloadDb.getAll()
+        binding.downloadsEmpty.isVisible = downloads.isEmpty()
+        binding.downloadsList.isVisible  = downloads.isNotEmpty()
+        if (downloads.isEmpty()) return
+
+        binding.downloadsList.layoutManager = LinearLayoutManager(requireContext())
+        binding.downloadsList.adapter = BrDownloadAdapter(downloads,
+            onOpen = { entry ->
+                // Try to open via file URI (PDFs → Reader, others → default)
+                val f = File(requireContext().getExternalFilesDir(null), "downloads/${entry.filename}")
+                if (f.exists()) {
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        requireContext(), "${requireContext().packageName}.fileprovider", f)
+                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, if (entry.filename.endsWith(".pdf")) "application/pdf" else "*/*")
+                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(intent)
+                }
+            },
+            onDelete = { entry ->
+                showConfirmDialog("Remove download?", "\"${entry.filename}\" will be removed.", "Delete") {
+                    // Delete from DB + file
+                    val db = downloadDb.writableDatabase
+                    db.delete("downloads", "id = ?", arrayOf(entry.id.toString()))
+                    refreshDownloadsFiles()
+                }
+            }
+        )
+    }
+
+    private fun refreshDownloadsPrinted() {
+        showingDownloadFiles = false
+        binding.segDlPrinted.setBackgroundResource(R.drawable.bg_br_seg_selected)
+        binding.segDlFiles.setBackgroundColor(Color.TRANSPARENT)
+
+        val pdfs = printedPdfDb.getAll()
+        binding.downloadsEmpty.isVisible = pdfs.isEmpty()
+        binding.downloadsList.isVisible  = pdfs.isNotEmpty()
+        if (pdfs.isEmpty()) {
+            binding.downloadsEmpty.isVisible = true
+            (binding.downloadsEmpty.getChildAt(1) as? TextView)?.text = "No printed pages"
+            (binding.downloadsEmpty.getChildAt(2) as? TextView)?.text = "Choose \"Save page as PDF\" from the page menu to keep a copy of any page here."
+            return
+        }
+
+        // Reuse BrDownloadAdapter with adapter for printed PDFs
+        binding.downloadsList.layoutManager = LinearLayoutManager(requireContext())
+        binding.downloadsList.adapter = BrPrintedPdfAdapter(pdfs,
+            onOpen = { pdf ->
+                val f = File(requireContext().getExternalFilesDir(null), "printed_pdfs/${pdf.filename}")
+                if (f.exists()) {
+                    try {
+                        com.linkecosystem.linkviewer.ui.reader.ReaderActivity.launch(requireContext(), f.absolutePath)
+                    } catch (e: Exception) { /* fallback */ }
+                }
+            }
+        )
+    }
+
+    private fun updateDownloadsTint() {
+        val panelOpen = activePanel == binding.panelDownloads
+        val tint = if (panelOpen) requireContext().getColor(R.color.br_accent) else requireContext().getColor(R.color.br_muted)
+        binding.iconDownloads.setColorFilter(tint)
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Settings panel
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun setupSettingsPanel() {
+        with(binding) {
+            toggleBlockAds.isChecked      = prefs.blockAds
+            toggleBlockYt.isChecked       = prefs.blockYtAds
+            toggleBlockTrackers.isChecked = prefs.blockTrackers
+            toggleZoomAll.isChecked       = prefs.enableZoomAll
+            toggleShowFab.isChecked       = prefs.showFab
+            toggleAskDownload.isChecked   = prefs.askDownloadLocation
+            valSearchEngine.text          = prefs.searchEngine
+            valHomepage.text              = if (prefs.blankHomepage) "Blank page" else "Link Home"
+            valSaveLocation.text          = prefs.saveLocation
+
+            toggleBlockAds.setOnCheckedChangeListener { _, v ->
+                prefs.blockAds = v; AdBlocker.isAdBlockEnabled = v
+            }
+            toggleBlockYt.setOnCheckedChangeListener { _, v ->
+                prefs.blockYtAds = v; AdBlocker.isYtAdBlockEnabled = v
+            }
+            toggleBlockTrackers.setOnCheckedChangeListener { _, v ->
+                prefs.blockTrackers = v; AdBlocker.isTrackerBlockEnabled = v
+            }
+            toggleZoomAll.setOnCheckedChangeListener { _, v ->
+                prefs.enableZoomAll = v
+                applyZoomSettingToCurrentTab()
+            }
+            toggleShowFab.setOnCheckedChangeListener { _, v ->
+                prefs.showFab = v
+                (activity as? MainActivity)?.updateFabVisibility(v)
+            }
+            toggleAskDownload.setOnCheckedChangeListener { _, v ->
+                prefs.askDownloadLocation = v
+            }
+
+            rowSearchEngine.setOnClickListener { showSearchEnginePicker() }
+            rowHomepage.setOnClickListener {
+                prefs.blankHomepage = !prefs.blankHomepage
+                valHomepage.text = if (prefs.blankHomepage) "Blank page" else "Link Home"
+            }
+            rowClearData.setOnClickListener { confirmClearHistory() }
+            rowSaveLocation.setOnClickListener { /* TODO: save location picker */ }
+        }
+    }
+
+    private fun showSearchEnginePicker() {
+        val engines = listOf("Brave Search", "Google", "Bing", "DuckDuckGo", "Startpage")
+        val current = engines.indexOf(prefs.searchEngine).coerceAtLeast(0)
+        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setTitle("Search Engine")
+            .setSingleChoiceItems(engines.toTypedArray(), current) { dialog, which ->
+                prefs.searchEngine = engines[which]
+                binding.valSearchEngine.text = engines[which]
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun applyZoomSettingToCurrentTab() {
+        val wv = currentWebView() ?: return
+        wv.settings.setSupportZoom(prefs.enableZoomAll)
+        wv.settings.builtInZoomControls = prefs.enableZoomAll
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Page menu popover
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun setupPageMenu() {
+        binding.btnMenu.setOnClickListener { togglePageMenu() }
+        binding.pageMenuScrim.setOnClickListener { hidePageMenu() }
+
+        binding.pmReload.setOnClickListener {
+            hidePageMenu()
+            currentWebView()?.reload()
+        }
+        binding.pmBookmark.setOnClickListener {
+            hidePageMenu()
+            toggleBookmark()
+        }
+        binding.pmSavePdf.setOnClickListener {
+            hidePageMenu()
+            printCurrentPage()
+        }
+        binding.pmCopyLink.setOnClickListener {
+            hidePageMenu()
+            val url = currentWebView()?.url ?: return@setOnClickListener
+            val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("URL", url))
+            showBrToast("Link copied")
+        }
+        binding.pmFind.setOnClickListener {
+            hidePageMenu()
+            openFindBar()
+        }
+        binding.pmDesktopRow.setOnClickListener {
+            val wv = currentWebView() ?: return@setOnClickListener
+            val isDesktop = wv.settings.userAgentString.contains("X11")
+            wv.settings.userAgentString = if (isDesktop) "" else
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
+            binding.pmDesktopSwitch.isChecked = !isDesktop
+            wv.reload()
+        }
+        binding.pmDesktopSwitch.setOnCheckedChangeListener { _, checked ->
+            val wv = currentWebView() ?: return@setOnCheckedChangeListener
+            wv.settings.userAgentString = if (checked)
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36" else ""
+            wv.reload()
+        }
+    }
+
+    private fun togglePageMenu() {
+        val visible = binding.pageMenu.isVisible
+        if (!visible) {
+            binding.pageMenuScrim.isVisible = true
+            binding.pageMenu.isVisible = true
+            // Update bookmark label
+            val url = currentWebView()?.url
+            val bookmarked = url != null && bookmarkDb.isBookmarked(url)
+            binding.pmBookmark.text = if (bookmarked) "Remove bookmark" else "Bookmark this page"
+            // Update disabled state when on home
+            val onPage = currentWebView()?.isVisible == true
+            val alpha = if (onPage) 1f else 0.35f
+            listOf(binding.pmBookmark, binding.pmSavePdf, binding.pmCopyLink,
+                   binding.pmFind, binding.pmDesktopRow).forEach { it.alpha = alpha; it.isEnabled = onPage }
+        } else hidePageMenu()
+    }
+
+    private fun hidePageMenu() {
+        binding.pageMenu.isVisible = false
+        binding.pageMenuScrim.isVisible = false
+    }
+
+    private fun toggleBookmark() {
+        val url   = currentWebView()?.url ?: return
+        val title = currentWebView()?.title ?: url
+        if (bookmarkDb.isBookmarked(url)) {
+            showConfirmDialog("Remove bookmark?", "\"$title\" will be removed from your bookmarks.", "Remove") {
+                bookmarkDb.remove(url)
+                showBrToast("Bookmark removed")
+            }
+        } else {
+            bookmarkDb.add(url, title)
+            showBrToast("Bookmark saved")
+            refreshHomeBookmarks()
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Protection popover
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun setupProtectionPopover() {
+        binding.protToggleAds.isChecked = prefs.blockAds
+        binding.protToggleTrackers.isChecked = prefs.blockTrackers
+        binding.protToggleAds.setOnCheckedChangeListener { _, v ->
+            prefs.blockAds = v; AdBlocker.isAdBlockEnabled = v
+            updateProtectionInfo()
+        }
+        binding.protToggleTrackers.setOnCheckedChangeListener { _, v ->
+            prefs.blockTrackers = v; AdBlocker.isTrackerBlockEnabled = v
+            updateProtectionInfo()
+        }
+    }
+
+    private fun toggleProtectionPopover() {
+        val visible = binding.protectionPopover.isVisible
+        binding.protectionPopover.isVisible = !visible
+        if (!visible) updateProtectionInfo()
+    }
+
+    private fun updateProtectionInfo() {
+        val total = prefs.adsBlockedCount + prefs.ytAdsBlockedCount
+        binding.protectionTotal.text = "$total blocked in total"
+        binding.protectionBlockedCount.text = when {
+            !prefs.blockAds && !prefs.blockTrackers -> "Ad and tracker blocking is off."
+            pageBlockedCount == 0 -> "Nothing blocked on this page yet."
+            else -> "$pageBlockedCount ads and trackers blocked on this page."
+        }
+        updateShieldIcon()
+    }
+
+    private fun updateShieldIcon() {
+        val allOff = !prefs.blockAds && !prefs.blockTrackers
+        binding.iconShield.setColorFilter(
+            requireContext().getColor(if (allOff) R.color.br_dim else R.color.br_accent)
+        )
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Main menu sheet
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun setupMainMenuSheet() {
+        binding.menuSheetScrim.setOnClickListener { hideMainMenuSheet() }
+        binding.menuNewTab.setOnClickListener { hideMainMenuSheet(); addNewTab(null, false) }
+        binding.menuPrivateTab.setOnClickListener { hideMainMenuSheet(); addNewTab(null, true) }
+        binding.menuBookmarks.setOnClickListener { hideMainMenuSheet(); showPanel(binding.panelBookmarks) }
+        binding.menuHistory.setOnClickListener { hideMainMenuSheet(); showPanel(binding.panelHistory) }
+        binding.menuDownloads.setOnClickListener { hideMainMenuSheet(); showPanel(binding.panelDownloads) }
+        binding.menuSettings.setOnClickListener { hideMainMenuSheet(); showPanel(binding.panelSettings) }
+    }
+
+    private fun showMainMenuSheet() {
+        binding.menuSheetScrim.isVisible = true
+        binding.menuSheet.isVisible = true
+        // Animate up
+        binding.menuSheet.translationY = binding.menuSheet.height.toFloat() + 50f
+        binding.menuSheet.animate().translationY(0f).setDuration(250).start()
+    }
+
+    private fun hideMainMenuSheet() {
+        binding.menuSheetScrim.isVisible = false
+        binding.menuSheet.isVisible = false
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Tab management
+    // ──────────────────────────────────────────────────────────────────────────
+
     private fun addNewTab(url: String?, isPrivate: Boolean) {
         val wv = WebView(requireContext())
         setupWebView(wv, isPrivate)
-
-        val tab = BrowserTab(
-            webView  = wv,
-            isPrivate = isPrivate,
-            title    = "New Tab",
-            url      = url ?: ""
-        )
+        val tab = BrowserTab(webView = wv, isPrivate = isPrivate, title = "New Tab", url = url ?: "")
         tabs.add(tab)
         showTab(tabs.size - 1)
         if (url != null) wv.loadUrl(url)
-        updateTabSwitcherUi()
+        updateTabCount()
     }
 
     private fun showTab(index: Int) {
         if (index < 0 || index >= tabs.size) return
 
-        // Capture thumbnail of outgoing tab
-        if (currentTabIndex >= 0 && currentTabIndex < tabs.size) {
-            val oldWv = tabs[currentTabIndex].webView
-            if (oldWv.width > 0 && oldWv.height > 0) {
-                val bm = Bitmap.createBitmap(oldWv.width, oldWv.height, Bitmap.Config.ARGB_8888)
-                oldWv.draw(Canvas(bm))
-                tabs[currentTabIndex].thumbnail = bm
+        // Capture thumbnail for outgoing tab
+        if (currentTabIndex in tabs.indices) {
+            val old = tabs[currentTabIndex].webView
+            if (old.width > 0 && old.height > 0) {
+                runCatching {
+                    val bm = Bitmap.createBitmap(old.width, old.height, Bitmap.Config.ARGB_8888)
+                    old.draw(Canvas(bm)); tabs[currentTabIndex].thumbnail = bm
+                }
             }
         }
 
         currentTabIndex = index
-        val tab = tabs[currentTabIndex]
+        val tab = tabs[index]
 
+        // Detach all WebViews
         val parent = binding.contentArea
-        for (i in 0 until parent.childCount) {
-            val child = parent.getChildAt(i)
-            if (child is WebView) parent.removeView(child)
+        for (i in parent.childCount - 1 downTo 0) {
+            if (parent.getChildAt(i) is WebView) parent.removeViewAt(i)
         }
 
-        tab.webView.id = R.id.webview
+        // Attach new WebView (at index 1 = behind overlays)
         tab.webView.layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        )
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
-        parent.addView(tab.webView, 1) // behind overlays
+        binding.webviewContainer.addView(tab.webView)
 
-        if (tab.url.isEmpty()) {
-            tab.webView.isVisible   = false
-            binding.homeLayout.isVisible = true
-            binding.urlInput.setText("")
-        } else {
-            tab.webView.isVisible   = true
+        pageBlockedCount = 0
+
+        if (tab.url.isEmpty()) showHome()
+        else {
             binding.homeLayout.isVisible = false
-            binding.urlInput.setText(tab.url)
+            tab.webView.isVisible = true
+            restoreOmniboxDisplay()
         }
 
         updateNavButtons()
-        updateBookmarkButton(tab.url.ifEmpty { null })
-        binding.tabCount.text = tabs.size.toString()
+        updateTabCount()
+        updateShieldIcon()
     }
 
     private fun closeTab(index: Int) {
@@ -302,500 +1147,620 @@ class BrowserDialogFragment : DialogFragment() {
         val tab = tabs.removeAt(index)
         tab.webView.destroy()
 
-        if (tabs.isEmpty()) { closeBrowser(); return }
-
-        if (currentTabIndex == index) {
-            currentTabIndex = max(0, currentTabIndex - 1)
-            showTab(currentTabIndex)
-        } else if (currentTabIndex > index) {
-            currentTabIndex--
+        if (tabs.isEmpty()) {
+            // Create a fresh start-page tab so we always have at least one
+            addNewTab(null, false); return
         }
 
         if (tab.isPrivate && tabs.none { it.isPrivate }) {
             WebStorage.getInstance().deleteAllData()
         }
-        updateTabSwitcherUi()
-    }
 
-    // ── Tab Switcher UI ──────────────────────────────────────────────────────
-    private fun setupTabSwitcher() {
-        tabAdapter = TabAdapter(
-            tabs         = tabs,
-            currentIndex = currentTabIndex,
-            onTabSelected = { idx ->
-                binding.tabSwitcherOverlay.root.isVisible = false
-                showTab(idx)
-            },
-            onTabClosed = { idx -> closeTab(idx) }
-        )
-
-        val overlayBinding = com.linkecosystem.linkviewer.databinding.OverlayTabSwitcherBinding
-            .bind(binding.tabSwitcherOverlay.root)
-        overlayBinding.tabsGrid.layoutManager =
-            androidx.recyclerview.widget.GridLayoutManager(requireContext(), 2)
-        overlayBinding.tabsGrid.adapter = tabAdapter
-
-        overlayBinding.btnNewTab.setOnClickListener {
-            binding.tabSwitcherOverlay.root.isVisible = false
-            addNewTab(null, false)
+        val newIdx = when {
+            currentTabIndex >= tabs.size -> tabs.size - 1
+            currentTabIndex == index     -> currentTabIndex.coerceAtLeast(0)
+            currentTabIndex > index      -> currentTabIndex - 1
+            else                         -> currentTabIndex
         }
-        overlayBinding.btnNewPrivateTab.setOnClickListener {
-            binding.tabSwitcherOverlay.root.isVisible = false
-            addNewTab(null, true)
-        }
+        showTab(newIdx)
+        refreshTabPanel()
     }
 
-    @SuppressLint("NotifyDataSetChanged")
-    private fun updateTabSwitcherUi() {
-        if (::tabAdapter.isInitialized) tabAdapter.notifyDataSetChanged()
+    private fun updateTabCount() {
+        val mode = currentTab()?.isPrivate == true
+        val count = tabs.count { it.isPrivate == mode }
+        binding.tabCount.text = count.toString()
     }
 
-    // ── WebView ──────────────────────────────────────────────────────────────
-    @SuppressLint("SetJavaScriptEnabled")
+    private fun currentTab()   = if (currentTabIndex in tabs.indices) tabs[currentTabIndex] else null
+    private fun currentWebView() = currentTab()?.webView
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // WebView setup
+    // ──────────────────────────────────────────────────────────────────────────
+
+    @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     private fun setupWebView(wv: WebView, isPrivate: Boolean) {
         wv.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = !isPrivate
-            databaseEnabled   = !isPrivate
-            // Required for window.open() / target="_blank" support
+            javaScriptEnabled    = true
+            domStorageEnabled    = !isPrivate
+            databaseEnabled      = !isPrivate
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = true
+            setSupportZoom(prefs.enableZoomAll)
+            builtInZoomControls  = prefs.enableZoomAll
+            displayZoomControls  = false
+            useWideViewPort      = true
+            loadWithOverviewMode = true
         }
-
         CookieManager.getInstance().setAcceptCookie(!isPrivate)
 
-        // ── ChromeClient (progress, title, new windows) ───────────────────
         wv.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 if (currentTab()?.webView == view) {
                     binding.pageProgress.progress  = newProgress
                     binding.pageProgress.isVisible = newProgress < 100
+                    binding.btnStop.isVisible = newProgress < 100
                 }
             }
-
             override fun onReceivedTitle(view: WebView?, title: String?) {
                 tabs.find { it.webView == view }?.title = title ?: "New Tab"
-                if (binding.tabSwitcherOverlay.root.isVisible) updateTabSwitcherUi()
             }
-
-            // ── Fix #2: handle window.open() / target="_blank" ────────────
-            override fun onCreateWindow(
-                view: WebView?, isDialog: Boolean, isUserGesture: Boolean,
-                resultMsg: Message?
-            ): Boolean {
-                val newWv = WebView(requireContext())
-                setupWebView(newWv, isPrivate)
-                val tab = BrowserTab(webView = newWv, isPrivate = isPrivate, title = "New Tab", url = "")
-                tabs.add(tab)
-                updateTabSwitcherUi()
-                binding.tabCount.text = tabs.size.toString()
-
-                // Wire up the new window transport
+            override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message?): Boolean {
+                val nw = WebView(requireContext()); setupWebView(nw, isPrivate)
+                val tab = BrowserTab(webView = nw, isPrivate = isPrivate, title = "New Tab", url = "")
+                tabs.add(tab); updateTabCount()
                 val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
-                transport.webView = newWv
-                resultMsg.sendToTarget()
-
-                // Switch to the new tab immediately
-                showTab(tabs.size - 1)
-                return true
+                transport.webView = nw; resultMsg.sendToTarget()
+                showTab(tabs.size - 1); return true
             }
-
             override fun onCloseWindow(window: WebView?) {
                 val idx = tabs.indexOfFirst { it.webView == window }
                 if (idx >= 0) closeTab(idx)
             }
         }
 
-        // ── WebViewClient (page events, ad-blocking) ──────────────────────
         wv.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 val tab = tabs.find { it.webView == view } ?: return
                 tab.url = url ?: ""
+                pageBlockedCount = 0
                 if (currentTab() == tab) {
-                    binding.urlInput.setText(url)
-                    binding.pageProgress.isVisible = true
-                    tab.webView.isVisible = true
                     binding.homeLayout.isVisible = false
+                    binding.errorLayout.isVisible = false
+                    binding.webviewContainer.isVisible = true
+                    view?.isVisible = true
+                    binding.pageProgress.isVisible = true
+                    binding.btnStop.isVisible = true
                     updateNavButtons()
+                    updateShieldIcon()
                 }
             }
-
             override fun onPageFinished(view: WebView?, url: String?) {
                 val tab = tabs.find { it.webView == view } ?: return
                 tab.url = url ?: ""
                 if (currentTab() == tab) {
                     binding.pageProgress.isVisible = false
-                    if (!isPrivate && url != null) historyDb.insert(url, view?.title ?: url)
+                    binding.btnStop.isVisible = false
+                    binding.swipeRefresh.isRefreshing = false
+                    restoreOmniboxDisplay()
                     updateNavButtons()
-                    updateBookmarkButton(url)
+                    if (!isPrivate && !url.isNullOrEmpty()) {
+                        historyDb.insert(url, view?.title ?: url)
+                    }
+                }
+            }
+            
+            @Suppress("DEPRECATION")
+            override fun onReceivedError(view: WebView?, errorCode: Int, description: String?, failingUrl: String?) {
+                super.onReceivedError(view, errorCode, description, failingUrl)
+                showErrorPage(errorCode.toString())
+            }
+
+            override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?) {
+                super.onReceivedError(view, request, error)
+                if (request?.isForMainFrame == true) {
+                    showErrorPage(error?.errorCode?.toString() ?: "Unknown Error")
                 }
             }
 
-            override fun shouldInterceptRequest(
-                view: WebView?, request: WebResourceRequest?
-            ): WebResourceResponse? {
-                request?.url?.toString()?.let { url ->
-                    if (AdBlocker.isAdOrTracker(url)) {
-                        val isYt = url.contains("youtube.com") || url.contains("googlevideo.com")
-                        activity?.runOnUiThread {
-                            if (isYt) prefs.ytAdsBlockedCount++ else prefs.adsBlockedCount++
-                        }
-                        return WebResourceResponse("text/plain", "UTF-8", null)
-                    }
+            override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: android.webkit.WebResourceResponse?) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                if (request?.isForMainFrame == true) {
+                    showErrorPage("HTTP ${errorResponse?.statusCode}")
                 }
-                return super.shouldInterceptRequest(view, request)
+            }
+
+    private fun showErrorPage(code: String) {
+        activity?.runOnUiThread {
+            binding.webviewContainer.isVisible = false
+            binding.errorLayout.isVisible = true
+            binding.swipeRefresh.isRefreshing = false
+            binding.errorSubtitle.text = "ERR_$code"
+        }
+    }
+
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                val url = request?.url?.toString() ?: return null
+                if (AdBlocker.isAdOrTracker(url)) {
+                    val isYt = url.contains("youtube.com") || url.contains("googlevideo.com")
+                    activity?.runOnUiThread {
+                        if (isYt) prefs.ytAdsBlockedCount++ else prefs.adsBlockedCount++
+                        pageBlockedCount++
+                        updateProtectionInfo()
+                    }
+                    return WebResourceResponse("text/plain", "UTF-8", null)
+                }
+                return null
             }
         }
 
-        // ── Fix #3: Long-press context menu for links ─────────────────────
+        // Long-press context menu
         wv.setOnLongClickListener {
             val result = wv.hitTestResult
             val linkUrl = result.extra
-            if (!linkUrl.isNullOrBlank() &&
-                result.type in listOf(
+            if (!linkUrl.isNullOrBlank() && result.type in listOf(
                     WebView.HitTestResult.SRC_ANCHOR_TYPE,
                     WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE,
-                    WebView.HitTestResult.IMAGE_TYPE
-                )
-            ) {
-                showLinkContextMenu(linkUrl)
-                true
+                    WebView.HitTestResult.IMAGE_TYPE)) {
+                showLinkContextMenu(linkUrl); true
             } else false
         }
 
-        // ── Fix #4: Capture downloads in-app ─────────────────────────────
+        // Download listener — intercept and save in-app
         wv.setDownloadListener { url, userAgent, contentDisposition, mimeType, contentLength ->
-            val filename = URLUtil.guessFileName(url, contentDisposition, mimeType)
-            // Insert a pending record immediately so the user sees it appear
+            val filename = resolveFilename(url, contentDisposition, mimeType)
             val rowId = downloadDb.insert(url, filename, contentLength, "downloading")
-            Toast.makeText(requireContext(), "Downloading $filename…", Toast.LENGTH_SHORT).show()
+            showBrToast("Downloading $filename")
+            binding.downloadsDot.isVisible = true
 
-            // Download on a background thread to the app's own external files dir
             val ctx = requireContext().applicationContext
             Thread {
-                val destDir = File(ctx.getExternalFilesDir(null), "downloads")
-                destDir.mkdirs()
-                val destFile = File(destDir, filename)
-                var downloadedBytes = 0L
+                val destDir  = File(ctx.getExternalFilesDir(null), "downloads").also { it.mkdirs() }
+                val destFile = uniqueFile(destDir, filename)
+                var received = 0L
                 try {
                     val conn = URL(url).openConnection() as HttpURLConnection
                     conn.setRequestProperty("User-Agent", userAgent)
                     conn.setRequestProperty("Cookie", CookieManager.getInstance().getCookie(url))
                     conn.connect()
-
                     FileOutputStream(destFile).use { out ->
                         conn.inputStream.use { inp ->
                             val buf = ByteArray(8192)
                             var n: Int
                             while (inp.read(buf).also { n = it } != -1) {
-                                out.write(buf, 0, n)
-                                downloadedBytes += n
+                                out.write(buf, 0, n); received += n
+                                downloadDb.updateProgress(rowId, received)
                             }
                         }
                     }
-                    downloadDb.updateStatus(rowId, "completed", downloadedBytes)
+                    downloadDb.updateStatus(rowId, "completed", received)
                     activity?.runOnUiThread {
-                        Toast.makeText(ctx, "Downloaded: $filename", Toast.LENGTH_SHORT).show()
+                        showBrToast("$filename downloaded")
+                        binding.downloadsDot.isVisible = false
+                        if (showingDownloadFiles && activePanel == binding.panelDownloads) refreshDownloadsFiles()
                     }
                 } catch (e: Exception) {
-                    downloadDb.updateStatus(rowId, "failed", downloadedBytes)
+                    downloadDb.updateStatus(rowId, "failed", received)
                     activity?.runOnUiThread {
-                        Toast.makeText(ctx, "Download failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                        showBrToast("$filename failed")
+                        binding.downloadsDot.isVisible = false
                     }
                 }
             }.start()
         }
     }
 
-    private fun currentTab(): BrowserTab? =
-        if (currentTabIndex in tabs.indices) tabs[currentTabIndex] else null
+    private fun resolveFilename(url: String, contentDisposition: String?, mimeType: String?): String {
+        // Try Content-Disposition: filename*=UTF-8''name or filename="name"
+        var name: String? = null
+        if (contentDisposition != null) {
+            val rfc5987 = Regex("""filename\*\s*=\s*UTF-8''(.+)""", RegexOption.IGNORE_CASE)
+            val quoted  = Regex("""filename\s*=\s*"([^"]+)"""", RegexOption.IGNORE_CASE)
+            val bare    = Regex("""filename\s*=\s*([^\s;]+)""", RegexOption.IGNORE_CASE)
+            name = rfc5987.find(contentDisposition)?.groupValues?.get(1)?.let { Uri.decode(it) }
+                ?: quoted.find(contentDisposition)?.groupValues?.get(1)
+                ?: bare.find(contentDisposition)?.groupValues?.get(1)
+        }
+        if (name.isNullOrBlank()) {
+            name = try { Uri.parse(url).lastPathSegment } catch (e: Exception) { null }
+        }
+        if (name.isNullOrBlank()) name = "download"
 
-    private fun currentWebView(): WebView? = currentTab()?.webView
+        // Sanitize
+        name = name!!.replace(Regex("""[\\\/:*?"<>|]"""), "_")
+            .trimStart('.').trim().take(180)
+
+        // Add extension if missing
+        if (!name.contains(".") && mimeType != null) {
+            val ext = mapOf("application/pdf" to "pdf", "image/png" to "png", "image/jpeg" to "jpg",
+                "text/plain" to "txt", "text/html" to "html", "application/zip" to "zip",
+                "application/epub+zip" to "epub")
+            ext[mimeType]?.let { name += ".$it" }
+        }
+        return name
+    }
+
+    private fun uniqueFile(dir: File, name: String): File {
+        val dot = name.lastIndexOf('.')
+        val base = if (dot >= 0) name.substring(0, dot) else name
+        val ext  = if (dot >= 0) name.substring(dot) else ""
+        var candidate = File(dir, name)
+        var i = 1
+        while (candidate.exists()) {
+            candidate = File(dir, "$base ($i)$ext")
+            i++
+        }
+        return candidate
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Navigation helpers
+    // ──────────────────────────────────────────────────────────────────────────
 
     private fun navigateTo(url: String) {
         val tab = currentTab() ?: return
         tab.url = url
         tab.webView.loadUrl(url)
-        tab.webView.isVisible   = true
+        tab.webView.isVisible = true
         binding.homeLayout.isVisible = false
+        hideAllPanels()
+        hideSuggestions()
+        hideKeyboard(binding.urlInput)
     }
 
-    // Public for use from child fragments (history / bookmarks clicking an entry)
-    fun navigateToFromDestination(url: String) {
-        hideDestination()
-        navigateTo(url)
-    }
+    // For child fragments / external callers
+    fun navigateToFromDestination(url: String) = navigateTo(url)
 
-    // ── Fix #3: Link long-press context menu ─────────────────────────────────
-    private fun showLinkContextMenu(url: String) {
-        val items = arrayOf("Open in New Tab", "Copy Link")
-        android.app.AlertDialog.Builder(requireContext())
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> addNewTab(url, isPrivate = currentTab()?.isPrivate == true)
-                    1 -> {
-                        val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Link", url))
-                        Toast.makeText(requireContext(), "Link copied", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-            .show()
-    }
-
-    // ── Interactions ─────────────────────────────────────────────────────────
-    private fun setupInteractions() {
-        binding.btnMinimize.setOnClickListener { minimize() }
-        binding.btnClose.setOnClickListener { closeBrowser() }
-
-        binding.btnHome.setOnClickListener {
-            val tab = currentTab() ?: return@setOnClickListener
-            tab.webView.isVisible   = false
-            binding.homeLayout.isVisible = true
-            binding.urlInput.setText("")
-            tab.url = ""
-        }
-
-        binding.btnBack.setOnClickListener {
-            // If a destination (history/bookmarks/etc) is showing, go back there first
-            if (binding.destinationContainer.isVisible) {
-                childFragmentManager.popBackStack()
-                if (childFragmentManager.backStackEntryCount <= 1) hideDestination()
-                return@setOnClickListener
-            }
-            val wv = currentWebView()
-            if (wv?.canGoBack() == true) wv.goBack()
-            else if (wv?.isVisible == true) binding.btnHome.performClick()
-        }
-
-        binding.btnForward.setOnClickListener {
-            val wv = currentWebView()
-            if (wv?.canGoForward() == true) wv.goForward()
-        }
-
-        // Fix #5: menu and downloads stay inside the modal
-        binding.btnMenu.setOnClickListener { showMenuOverlay() }
-        binding.btnNavMenu.setOnClickListener { showMenuOverlay() }
-        binding.btnRefresh.setOnClickListener { currentWebView()?.reload() }
-
-        // Fix #4 + #5: downloads button opens in-app downloads screen
-        binding.btnDownloads.setOnClickListener { showDestination(BrowserDownloadsFragment()) }
-
-        binding.tabCount.setOnClickListener {
-            if (!::tabAdapter.isInitialized) setupTabSwitcher()
-            if (currentTabIndex >= 0 && currentTabIndex < tabs.size) {
-                val wv = tabs[currentTabIndex].webView
-                if (wv.width > 0 && wv.height > 0) {
-                    val bm = Bitmap.createBitmap(wv.width, wv.height, Bitmap.Config.ARGB_8888)
-                    wv.draw(Canvas(bm))
-                    tabs[currentTabIndex].thumbnail = bm
-                }
-            }
-            updateTabSwitcherUi()
-            binding.tabSwitcherOverlay.root.isVisible = true
-        }
-
-        binding.urlInput.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_SEARCH) {
-                val raw = binding.urlInput.text.toString().trim()
-                if (raw.isNotEmpty()) {
-                    navigateTo(resolveUrl(raw))
-                    hideKeyboard(binding.urlInput)
-                }
-                true
-            } else false
-        }
-
-        // ── Bookmark button in address bar ────────────────────────────────
-        binding.btnBookmark.setOnClickListener {
-            val url   = currentWebView()?.url ?: return@setOnClickListener
-            val title = currentWebView()?.title ?: url
-            if (bookmarkDb.isBookmarked(url)) {
-                bookmarkDb.remove(url)
-                Toast.makeText(requireContext(), "Bookmark removed", Toast.LENGTH_SHORT).show()
-            } else {
-                bookmarkDb.add(url, title)
-                Toast.makeText(requireContext(), "Bookmarked!", Toast.LENGTH_SHORT).show()
-            }
-            updateBookmarkButton(url)
-        }
-    }
-
-    private fun updateBookmarkButton(url: String?) {
-        if (url.isNullOrEmpty() || currentWebView()?.isVisible != true) {
-            binding.btnBookmark.isVisible = false
-            return
-        }
-        binding.btnBookmark.isVisible = true
-        val bookmarked = bookmarkDb.isBookmarked(url)
-        binding.btnBookmark.setImageResource(
-            if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark
-        )
-        val tint = if (bookmarked) requireContext().getColor(R.color.accent)
-                   else            requireContext().getColor(R.color.text_dim)
-        binding.btnBookmark.setColorFilter(tint)
-    }
+    // ──────────────────────────────────────────────────────────────────────────
+    // Print / Save as PDF
+    // ──────────────────────────────────────────────────────────────────────────
 
     @Suppress("DEPRECATION")
     private fun printCurrentPage() {
-        val wv = currentWebView() ?: return
+        val wv    = currentWebView() ?: return
         val title = wv.title?.replace(Regex("[^a-zA-Z0-9_\\- ]"), "") ?: "page"
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-        val filename = "${title}_$stamp.pdf"
-        val pageUrl = wv.url ?: ""
+        val filename = "$title $stamp.pdf"
+        val pageUrl  = wv.url ?: ""
 
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Save as PDF")
-            .setMessage("Save the current page as a PDF in the app's downloads?")
-            .setPositiveButton("Save") { _, _ ->
-                try {
-                    val picture = wv.capturePicture()
-                    if (picture.width > 0 && picture.height > 0) {
-                        val pdfDocument = android.graphics.pdf.PdfDocument()
-                        val pageInfo = android.graphics.pdf.PdfDocument.PageInfo.Builder(
-                            picture.width, picture.height, 1
-                        ).create()
-                        val page = pdfDocument.startPage(pageInfo)
-                        
-                        picture.draw(page.canvas)
-                        pdfDocument.finishPage(page)
+        showBrToast("Saving page as PDF")
+        Thread {
+            try {
+                val picture = wv.capturePicture()
+                if (picture.width > 0 && picture.height > 0) {
+                    val pdfDoc  = android.graphics.pdf.PdfDocument()
+                    val info    = android.graphics.pdf.PdfDocument.PageInfo.Builder(picture.width, picture.height, 1).create()
+                    val page    = pdfDoc.startPage(info)
+                    picture.draw(page.canvas)
+                    pdfDoc.finishPage(page)
 
-                        val destDir = File(requireContext().getExternalFilesDir(null), "printed_pdfs")
-                        destDir.mkdirs()
-                        val destFile = File(destDir, filename)
+                    val destDir = File(requireContext().getExternalFilesDir(null), "printed_pdfs").also { it.mkdirs() }
+                    val dest    = uniqueFile(destDir, filename)
+                    FileOutputStream(dest).use { pdfDoc.writeTo(it) }
+                    pdfDoc.close()
 
-                        FileOutputStream(destFile).use { fos ->
-                            pdfDocument.writeTo(fos)
-                        }
-                        pdfDocument.close()
-
-                        printedPdfDb.insert(pageUrl, filename)
-                        Toast.makeText(requireContext(), "Saved to Printed PDFs", Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(requireContext(), "Page is empty", Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: OutOfMemoryError) {
-                    Toast.makeText(requireContext(), "Page is too large to save", Toast.LENGTH_LONG).show()
-                } catch (e: Exception) {
-                    Toast.makeText(requireContext(), "Error saving PDF: ${e.message}", Toast.LENGTH_LONG).show()
+                    printedPdfDb.insert(pageUrl, dest.name)
+                    activity?.runOnUiThread { showBrToast("Saved \"${dest.name}\"") }
                 }
+            } catch (e: Exception) {
+                activity?.runOnUiThread { showBrToast("Error saving PDF: ${e.message}") }
             }
+        }.start()
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // Confirm dialog
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun showConfirmDialog(title: String, body: String, action: String, onConfirm: () -> Unit) {
+        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setTitle(title)
+            .setMessage(body)
+            .setPositiveButton(action) { _, _ -> onConfirm() }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
-    private fun updateNavButtons() {
-        val wv = currentWebView()
-        val canBack    = wv?.isVisible == true && wv.canGoBack()
-        val canForward = wv?.isVisible == true && wv.canGoForward()
-        binding.btnBack.alpha    = if (canBack) 1f else 0.3f
-        binding.btnForward.alpha = if (canForward) 1f else 0.3f
+    // ──────────────────────────────────────────────────────────────────────────
+    // Toast (spec-styled — uses system for simplicity but custom colors)
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun showBrToast(msg: String) {
+        Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
     }
 
-    // ── Fix #5: In-modal menu overlay ────────────────────────────────────────
-    private fun setupMenuOverlay() {
-        val menu = binding.menuOverlay
-        menu.menuScrim.setOnClickListener { hideMenuOverlay() }
+    // ──────────────────────────────────────────────────────────────────────────
+    // Zoom badge
+    // ──────────────────────────────────────────────────────────────────────────
 
-        menu.itemNewTab.setOnClickListener {
-            hideMenuOverlay()
-            addNewTab(null, false)
-        }
-        menu.itemBookmarks.setOnClickListener {
-            hideMenuOverlay()
-            showDestination(BrowserBookmarksFragment())
-        }
-        menu.itemHistory.setOnClickListener {
-            hideMenuOverlay()
-            showDestination(BrowserHistoryFragment())
-        }
-        menu.itemDownloads.setOnClickListener {
-            hideMenuOverlay()
-            showDestination(BrowserDownloadsFragment())
-        }
-        menu.itemFindInPage.setOnClickListener {
-            hideMenuOverlay()
-            currentWebView()?.showFindDialog("", true)
-        }
-        menu.itemDesktopSite.setOnClickListener {
-            hideMenuOverlay()
-            val wv = currentWebView() ?: return@setOnClickListener
-            val ws = wv.settings
-            val isDesktop = ws.userAgentString.contains("X11")
-            ws.userAgentString = if (isDesktop) "" else
-                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
-            wv.reload()
-        }
-        menu.itemSettings.setOnClickListener {
-            hideMenuOverlay()
-            showDestination(BrowserSettingsFragment())
-        }
-        menu.itemPrintPdf.setOnClickListener {
-            hideMenuOverlay()
-            printCurrentPage()
-        }
-        menu.itemPrivateTab.setOnClickListener {
-            hideMenuOverlay()
-            addNewTab(null, true)
-        }
+    private fun showZoomBadge(percent: Int) {
+        binding.zoomBadge.text = "$percent%"
+        binding.zoomBadge.isVisible = true
+        zoomBadgeRunnable?.let { uiHandler.removeCallbacks(it) }
+        zoomBadgeRunnable = Runnable { binding.zoomBadge.isVisible = false }
+        uiHandler.postDelayed(zoomBadgeRunnable!!, 900)
     }
 
-    private fun showMenuOverlay() {
-        binding.menuOverlay.root.isVisible = true
+    // ──────────────────────────────────────────────────────────────────────────
+    // Link context menu
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private fun showLinkContextMenu(url: String) {
+        val items = arrayOf("Open in New Tab", "Copy Link")
+        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> addNewTab(url, currentTab()?.isPrivate == true)
+                    1 -> {
+                        val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("Link", url))
+                        showBrToast("Link copied")
+                    }
+                }
+            }.show()
     }
 
-    private fun hideMenuOverlay() {
-        binding.menuOverlay.root.isVisible = false
-    }
+    // ──────────────────────────────────────────────────────────────────────────
+    // Back key handling
+    // ──────────────────────────────────────────────────────────────────────────
 
-    // ── Fix #5: Destination fragment container (inside modal) ─────────────────
-    private fun showDestination(fragment: androidx.fragment.app.Fragment) {
-        binding.destinationContainer.isVisible = true
-        childFragmentManager.beginTransaction()
-            .replace(R.id.destination_container, fragment)
-            .addToBackStack(null)
-            .commit()
-    }
-
-    private fun hideDestination() {
-        binding.destinationContainer.isVisible = false
-        // Pop any back-stack entries
-        repeat(childFragmentManager.backStackEntryCount) {
-            childFragmentManager.popBackStackImmediate()
+    override fun onBackPressed(): Boolean {
+        return when {
+            binding.protectionPopover.isVisible -> { binding.protectionPopover.isVisible = false; true }
+            binding.pageMenu.isVisible          -> { hidePageMenu(); true }
+            binding.menuSheet.isVisible         -> { hideMainMenuSheet(); true }
+            binding.findBar.isVisible           -> { closeFindBar(); true }
+            binding.suggestionsLayer.isVisible  -> { hideSuggestions(); true }
+            activePanel != null                 -> { hideAllPanels(); true }
+            currentWebView()?.canGoBack() == true -> { currentWebView()?.goBack(); true }
+            currentWebView()?.isVisible == true  -> { showHome(); true }
+            else                                -> { minimize(); true }
         }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        // Intentionally do NOT call dismissAllowingStateLoss() here.
-        // That was the regression: it destroyed the fragment on rotation / background.
-        // WebViews cannot be saved in a Bundle; we simply don't persist them,
-        // and MainActivity.onSaveInstanceState handles dismissal when the process
-        // is truly going away (not on a simple hide/minimize).
-        super.onSaveInstanceState(outState)
-        
-        val tabUrls = ArrayList(tabs.map { it.url })
-        val tabTitles = ArrayList(tabs.map { it.title })
-        val tabPrivates = BooleanArray(tabs.size) { tabs[it].isPrivate }
-        outState.putStringArrayList("tabUrls", tabUrls)
-        outState.putStringArrayList("tabTitles", tabTitles)
-        outState.putBooleanArray("tabPrivates", tabPrivates)
-        outState.putInt("currentTabIndex", currentTabIndex)
+    // ──────────────────────────────────────────────────────────────────────────
+    // Utilities
+    // ──────────────────────────────────────────────────────────────────────────
+
+    private val Int.dp get() = (this * resources.displayMetrics.density + 0.5f).toInt()
+    private val Float.dp get() = this * resources.displayMetrics.density
+
+    private fun showKeyboard(v: View) {
+        v.post {
+            (requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                .showSoftInput(v, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
-    override fun onDestroyView() {
-        super.onDestroyView()
-        // Only actually destroy WebViews when the fragment is being fully removed
-        // (i.e. closeBrowser() was called). On hide (minimize), onDestroyView is
-        // NOT called — the view stays alive. We destroy tabs here only when we
-        // know the fragment is finishing.
-        if (isRemoving) {
-            for (tab in tabs) {
-                tab.webView.stopLoading()
-                tab.webView.destroy()
-            }
-            tabs.clear()
-            currentTabIndex = -1
-        }
-        _binding = null
+    private fun hideKeyboard(v: View) {
+        (requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(v.windowToken, 0)
     }
+}
+
+// ── Adapters ──────────────────────────────────────────────────────────────────
+
+class BrTabAdapter(
+    private val tabs: List<BrowserTab>,
+    private val activeTab: BrowserTab?,
+    private val onSelected: (BrowserTab) -> Unit,
+    private val onClosed: (BrowserTab) -> Unit
+) : RecyclerView.Adapter<BrTabAdapter.VH>() {
+
+    inner class VH(val v: View) : RecyclerView.ViewHolder(v)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val v = LayoutInflater.from(parent.context).inflate(R.layout.item_tab_card, parent, false)
+        return VH(v)
+    }
+
+    override fun getItemCount() = tabs.size
+
+    @SuppressLint("SetTextI18n")
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val tab = tabs[position]
+        val v   = holder.v
+
+        v.findViewById<TextView>(R.id.tab_title).text = tab.title
+        v.findViewById<TextView>(R.id.tab_sub).text = when {
+            tab.url.isEmpty() && tab.isPrivate -> "Private start page"
+            tab.url.isEmpty()                  -> "Start page"
+            else -> try { Uri.parse(tab.url).host ?: tab.url } catch (e: Exception) { tab.url }
+        }
+
+        val thumb = v.findViewById<ImageView>(R.id.tab_thumbnail)
+        val tile  = v.findViewById<FrameLayout>(R.id.tab_favicon_tile)
+        if (tab.thumbnail != null) {
+            thumb.setImageBitmap(tab.thumbnail); thumb.isVisible = true; tile.isVisible = false
+        } else {
+            thumb.isVisible = false; tile.isVisible = true
+            // Color favicon tile by host hash
+            val host = try { Uri.parse(tab.url).host ?: "L" } catch (e: Exception) { "L" }
+            val letter = host.firstOrNull()?.uppercaseChar()?.toString() ?: "L"
+            val hue = (host.hashCode() and 0x7FFFFFFF) % 360
+            val letter_view = v.findViewById<TextView>(R.id.tab_favicon_letter)
+            letter_view.text = letter
+            letter_view.setTextColor(Color.HSVToColor(floatArrayOf(hue.toFloat(), 0.85f, 0.72f)))
+        }
+
+        // Active border
+        v.setBackgroundResource(if (tab == activeTab) R.drawable.bg_br_tab_card_active else R.drawable.bg_br_tab_card)
+
+        v.setOnClickListener { onSelected(tab) }
+        v.findViewById<View>(R.id.btn_close_tab).setOnClickListener { onClosed(tab) }
+    }
+}
+
+class BrBookmarkAdapter(
+    private val bookmarks: List<BookmarkEntry>,
+    private val onClick: (String) -> Unit,
+    private val onDelete: (BookmarkEntry) -> Unit
+) : RecyclerView.Adapter<BrBookmarkAdapter.VH>() {
+
+    inner class VH(val v: View) : RecyclerView.ViewHolder(v)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val v = LayoutInflater.from(parent.context).inflate(android.R.layout.simple_list_item_2, parent, false)
+        return VH(v)
+    }
+
+    override fun getItemCount() = bookmarks.size
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val b = bookmarks[position]
+        holder.v.findViewById<TextView>(android.R.id.text1).apply {
+            text = b.title; setTextColor(context.getColor(R.color.br_text)); textSize = 14.5f
+        }
+        holder.v.findViewById<TextView>(android.R.id.text2).apply {
+            text = try { Uri.parse(b.url).host ?: b.url } catch (e: Exception) { b.url }
+            setTextColor(context.getColor(R.color.br_muted)); textSize = 12.5f
+        }
+        holder.v.setOnClickListener { onClick(b.url) }
+        holder.v.setOnLongClickListener { onDelete(b); true }
+    }
+}
+
+class BrHistoryAdapter(
+    private val history: List<HistoryEntry>,
+    private val onClick: (String) -> Unit
+) : RecyclerView.Adapter<BrHistoryAdapter.VH>() {
+
+    inner class VH(val v: View) : RecyclerView.ViewHolder(v)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val v = LayoutInflater.from(parent.context).inflate(android.R.layout.simple_list_item_2, parent, false)
+        return VH(v)
+    }
+
+    override fun getItemCount() = history.size
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val h = history[position]
+        holder.v.findViewById<TextView>(android.R.id.text1).apply {
+            text = h.title; setTextColor(context.getColor(R.color.br_text)); textSize = 14.5f
+        }
+        holder.v.findViewById<TextView>(android.R.id.text2).apply {
+            val sdf = SimpleDateFormat("HH:mm", Locale.getDefault())
+            text = "${try { Uri.parse(h.url).host ?: h.url } catch (e: Exception) { h.url }}  ${sdf.format(Date(h.visitedAt))}"
+            setTextColor(context.getColor(R.color.br_muted)); textSize = 12.5f
+        }
+        holder.v.setOnClickListener { onClick(h.url) }
+    }
+}
+
+class BrDownloadAdapter(
+    private val downloads: List<DownloadEntry>,
+    private val onOpen: (DownloadEntry) -> Unit,
+    private val onDelete: (DownloadEntry) -> Unit
+) : RecyclerView.Adapter<BrDownloadAdapter.VH>() {
+
+    inner class VH(val v: View) : RecyclerView.ViewHolder(v)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val v = LayoutInflater.from(parent.context).inflate(android.R.layout.simple_list_item_2, parent, false)
+        return VH(v)
+    }
+
+    override fun getItemCount() = downloads.size
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val d = downloads[position]
+        holder.v.findViewById<TextView>(android.R.id.text1).apply {
+            text = d.filename; setTextColor(context.getColor(R.color.br_text)); textSize = 14.5f
+        }
+        holder.v.findViewById<TextView>(android.R.id.text2).apply {
+            val kb = d.sizeBytes / 1024
+            text = "${d.status} — ${if (kb > 1024) "${kb/1024} MB" else "$kb KB"}"
+            setTextColor(context.getColor(R.color.br_muted)); textSize = 12.5f
+        }
+        holder.v.setOnClickListener { if (d.status == "completed") onOpen(d) }
+        holder.v.setOnLongClickListener { onDelete(d); true }
+    }
+}
+
+class BrPrintedPdfAdapter(
+    private val pdfs: List<PrintedPdfEntry>,
+    private val onOpen: (PrintedPdfEntry) -> Unit
+) : RecyclerView.Adapter<BrPrintedPdfAdapter.VH>() {
+
+    inner class VH(val v: View) : RecyclerView.ViewHolder(v)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val v = LayoutInflater.from(parent.context).inflate(android.R.layout.simple_list_item_2, parent, false)
+        return VH(v)
+    }
+
+    override fun getItemCount() = pdfs.size
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val p = pdfs[position]
+        holder.v.findViewById<TextView>(android.R.id.text1).apply {
+            text = p.filename; setTextColor(context.getColor(R.color.br_text)); textSize = 14.5f
+        }
+        holder.v.findViewById<TextView>(android.R.id.text2).apply {
+            val sdf = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault())
+            text = sdf.format(Date(p.savedAt))
+            setTextColor(context.getColor(R.color.br_muted)); textSize = 12.5f
+        }
+        holder.v.setOnClickListener { onOpen(p) }
+    }
+}
+
+class HomeBookmarkAdapter(
+    private val bookmarks: List<BookmarkEntry>,
+    private val onClick: (String) -> Unit
+) : RecyclerView.Adapter<HomeBookmarkAdapter.VH>() {
+
+    inner class VH(val v: View) : RecyclerView.ViewHolder(v)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val ctx = parent.context
+        val cell = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = RecyclerView.LayoutParams(
+                RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT)
+            isClickable = true; isFocusable = true
+        }
+        val tile = FrameLayout(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(54.dp(ctx), 54.dp(ctx))
+            setBackgroundResource(R.drawable.bg_br_favicon_tile)
+        }
+        val letter = TextView(ctx).apply {
+            id = android.R.id.text1
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            gravity = Gravity.CENTER; textSize = 21f; setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+        tile.addView(letter)
+        cell.addView(tile)
+        val label = TextView(ctx).apply {
+            id = android.R.id.text2
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, 4.dp(ctx), 0, 0) }
+            gravity = Gravity.CENTER; textSize = 11.5f; maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(ctx.getColor(R.color.br_muted))
+        }
+        cell.addView(label)
+        return VH(cell)
+    }
+
+    override fun getItemCount() = bookmarks.size
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val b   = bookmarks[position]
+        val ctx = holder.v.context
+        val host = try { Uri.parse(b.url).host ?: b.url } catch (e: Exception) { b.url }
+        val letter = host.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+        val hue = (host.hashCode() and 0x7FFFFFFF) % 360
+
+        holder.v.findViewById<TextView>(android.R.id.text1).apply {
+            text = letter
+            setTextColor(Color.HSVToColor(floatArrayOf(hue.toFloat(), 0.85f, 0.72f)))
+        }
+        holder.v.findViewById<TextView>(android.R.id.text2).text = host
+        holder.v.setOnClickListener { onClick(b.url) }
+    }
+
+    private fun Int.dp(ctx: Context) = (this * ctx.resources.displayMetrics.density + 0.5f).toInt()
 }

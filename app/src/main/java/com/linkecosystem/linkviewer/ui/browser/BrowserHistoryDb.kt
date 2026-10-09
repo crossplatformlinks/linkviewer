@@ -26,21 +26,36 @@ class BrowserHistoryDb(context: Context) :
         onCreate(db)
     }
 
+    /** Insert a history entry. Skips if the same URL was recorded within 60 s. Caps at 150 entries. */
     fun insert(url: String, title: String) {
-        val db = writableDatabase
+        val db  = writableDatabase
+        val now = System.currentTimeMillis()
+        val cutoff = now - 60_000L // 60 seconds
+
+        // Check if same URL visited within last 60s
+        val exists = db.rawQuery(
+            "SELECT 1 FROM history WHERE url = ? AND visited_at > ? LIMIT 1",
+            arrayOf(url, cutoff.toString())
+        ).use { it.count > 0 }
+        if (exists) return
+
+        // Insert
         val cv = ContentValues().apply {
-            put("url", url)
-            put("title", title)
-            put("visited_at", System.currentTimeMillis())
+            put("url", url); put("title", title); put("visited_at", now)
         }
         db.insert("history", null, cv)
+
+        // Cap at 150 — delete oldest entries beyond the cap
+        db.execSQL(
+            """DELETE FROM history WHERE id IN (
+                SELECT id FROM history ORDER BY visited_at DESC LIMIT -1 OFFSET 150
+            )"""
+        )
     }
 
-    fun getRecent(limit: Int = 20): List<HistoryEntry> {
+    fun getRecent(limit: Int = 150): List<HistoryEntry> {
         val list = mutableListOf<HistoryEntry>()
-        val db = readableDatabase
-        val cursor = db.query("history", null, null, null, null, null, "visited_at DESC", limit.toString())
-        cursor.use {
+        readableDatabase.query("history", null, null, null, null, null, "visited_at DESC", limit.toString()).use {
             while (it.moveToNext()) {
                 list.add(
                     HistoryEntry(
@@ -55,7 +70,5 @@ class BrowserHistoryDb(context: Context) :
         return list
     }
 
-    fun clearAll() {
-        writableDatabase.execSQL("DELETE FROM history")
-    }
+    fun clearAll() { writableDatabase.execSQL("DELETE FROM history") }
 }

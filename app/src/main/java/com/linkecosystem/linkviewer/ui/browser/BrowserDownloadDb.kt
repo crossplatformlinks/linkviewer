@@ -15,7 +15,7 @@ data class DownloadEntry(
 )
 
 class BrowserDownloadDb(context: Context) :
-    SQLiteOpenHelper(context, "browser_downloads.db", null, 1) {
+    SQLiteOpenHelper(context, "browser_downloads.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -23,7 +23,8 @@ class BrowserDownloadDb(context: Context) :
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 url TEXT NOT NULL,
                 filename TEXT NOT NULL,
-                size_bytes INTEGER NOT NULL,
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                received_bytes INTEGER NOT NULL DEFAULT 0,
                 status TEXT NOT NULL,
                 completed_at INTEGER NOT NULL
             )"""
@@ -36,40 +37,43 @@ class BrowserDownloadDb(context: Context) :
     }
 
     fun insert(url: String, filename: String, sizeBytes: Long, status: String): Long {
-        val db = writableDatabase
         val cv = ContentValues().apply {
             put("url", url)
             put("filename", filename)
             put("size_bytes", sizeBytes)
+            put("received_bytes", 0L)
             put("status", status)
             put("completed_at", System.currentTimeMillis())
         }
-        return db.insert("downloads", null, cv)
+        return writableDatabase.insert("downloads", null, cv)
     }
-    
+
+    fun updateProgress(id: Long, receivedBytes: Long) {
+        val cv = ContentValues().apply { put("received_bytes", receivedBytes) }
+        writableDatabase.update("downloads", cv, "id = ?", arrayOf(id.toString()))
+    }
+
     fun updateStatus(id: Long, status: String, sizeBytes: Long) {
-        val db = writableDatabase
         val cv = ContentValues().apply {
             put("status", status)
             put("size_bytes", sizeBytes)
+            put("received_bytes", sizeBytes)
             put("completed_at", System.currentTimeMillis())
         }
-        db.update("downloads", cv, "id = ?", arrayOf(id.toString()))
+        writableDatabase.update("downloads", cv, "id = ?", arrayOf(id.toString()))
     }
 
     fun getAll(): List<DownloadEntry> {
         val list = mutableListOf<DownloadEntry>()
-        val db = readableDatabase
-        val cursor = db.query("downloads", null, null, null, null, null, "completed_at DESC")
-        cursor.use {
+        readableDatabase.query("downloads", null, null, null, null, null, "completed_at DESC").use {
             while (it.moveToNext()) {
                 list.add(
                     DownloadEntry(
-                        id = it.getLong(it.getColumnIndexOrThrow("id")),
-                        url = it.getString(it.getColumnIndexOrThrow("url")),
-                        filename = it.getString(it.getColumnIndexOrThrow("filename")),
-                        sizeBytes = it.getLong(it.getColumnIndexOrThrow("size_bytes")),
-                        status = it.getString(it.getColumnIndexOrThrow("status")),
+                        id          = it.getLong(it.getColumnIndexOrThrow("id")),
+                        url         = it.getString(it.getColumnIndexOrThrow("url")),
+                        filename    = it.getString(it.getColumnIndexOrThrow("filename")),
+                        sizeBytes   = it.getLong(it.getColumnIndexOrThrow("size_bytes")),
+                        status      = it.getString(it.getColumnIndexOrThrow("status")),
                         completedAt = it.getLong(it.getColumnIndexOrThrow("completed_at"))
                     )
                 )
@@ -78,7 +82,5 @@ class BrowserDownloadDb(context: Context) :
         return list
     }
 
-    fun clearAll() {
-        writableDatabase.execSQL("DELETE FROM downloads")
-    }
+    fun clearAll() { writableDatabase.execSQL("DELETE FROM downloads") }
 }

@@ -1,203 +1,363 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.coordinatorlayout.widget.CoordinatorLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/black">
+    android:background="#050505">
 
-    <!-- Search bar -->
-    <EditText
-        android:id="@+id/search_edit"
-        android:layout_width="0dp"
+    <!-- Quick Access Header & Tabs -->
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/appBarLayout"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/spacing_md"
-        android:layout_marginTop="@dimen/spacing_sm"
-        android:layout_marginEnd="@dimen/spacing_md"
-        android:background="@drawable/bg_elevated_md" android:elevation="4dp" android:clipToOutline="true"
-        android:drawableStart="@drawable/ic_search"
-        android:drawablePadding="@dimen/spacing_sm"
-        android:hint="@string/library_search_hint"
-        android:imeOptions="actionSearch"
-        android:importantForAutofill="no"
-        android:inputType="text"
-        android:maxLines="1"
-        android:paddingStart="@dimen/spacing_sm"
-        android:paddingTop="@dimen/spacing_xs"
-        android:paddingEnd="@dimen/spacing_sm"
-        android:paddingBottom="@dimen/spacing_xs"
-        android:singleLine="true"
-        android:textColor="@color/text_primary"
-        android:textColorHint="@color/text_muted"
-        android:textSize="@dimen/text_md"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        android:background="#050505"
+        app:elevation="0dp">
 
-    <!-- Sort + view toggle row -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/sort_button"
-        style="@style/Widget.Material3.Button.TextButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/spacing_sm"
-        android:layout_marginTop="@dimen/spacing_xs"
-        android:text="@string/sort_by"
-        android:textColor="@color/text_secondary"
-        android:textSize="@dimen/text_sm"
-        app:icon="@drawable/ic_refresh"
-        app:iconTint="@color/accent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/search_edit"
-        app:strokeColor="@android:color/transparent" />
+        <LinearLayout
+            android:id="@+id/quickAccessSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="10dp"
+            android:paddingBottom="4dp"
+            app:layout_scrollFlags="scroll">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/view_toggle"
-        style="@style/Widget.Material3.Button.IconButton"
-        android:layout_width="48dp"
-        android:layout_height="40dp"
-        android:layout_marginTop="@dimen/spacing_xs"
-        android:layout_marginEnd="@dimen/spacing_sm"
-        android:contentDescription="@string/cd_view_toggle"
-        app:icon="@drawable/ic_list_view"
-        app:iconTint="@color/accent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/search_edit" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/jetbrains_mono"
+                android:letterSpacing="0.13"
+                android:paddingHorizontal="20dp"
+                android:paddingBottom="10dp"
+                android:text="QUICK ACCESS"
+                android:textAllCaps="true"
+                android:textColor="#ff6600"
+                android:textSize="10sp" />
 
-    <!-- Recent files section header (shown only when there are recent files) -->
-    <TextView
-        android:id="@+id/recent_header"
-        style="@style/TextAppearance.LinkViewer.Section"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/spacing_md"
-        android:layout_marginTop="@dimen/spacing_md"
-        android:layout_marginEnd="@dimen/spacing_md"
-        android:text="@string/library_recent"
-        android:visibility="gone"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/sort_button" />
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipToPadding="false"
+                android:paddingHorizontal="20dp"
+                android:paddingBottom="14dp"
+                android:scrollbars="none">
 
-    <!-- Recent files horizontal strip -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recent_recycler"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:clipToPadding="false"
-        android:paddingStart="@dimen/spacing_sm"
-        android:paddingEnd="@dimen/spacing_sm"
-        android:paddingBottom="@dimen/spacing_xs"
-        android:visibility="gone"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/recent_header" />
+                <LinearLayout
+                    android:id="@+id/quick_strip_container"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+        </LinearLayout>
 
-    <!--
-        "All Files · N" section label — dynamically set in LibraryFragment.
-        Shown above the main list/grid, constrained below the recent strip.
-    -->
-    <TextView
-        android:id="@+id/all_files_header"
-        style="@style/TextAppearance.LinkViewer.Section"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/spacing_md"
-        android:layout_marginTop="@dimen/spacing_md"
-        android:layout_marginEnd="@dimen/spacing_md"
-        android:text="@string/library_all"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/recent_recycler" />
+        <!-- Library section header (Tabs) -->
+        <LinearLayout
+            android:id="@+id/normalHeader"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="20dp">
 
-    <!-- All PDFs list / grid with pull-to-refresh -->
+            <TextView
+                android:id="@+id/tabRecent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/jetbrains_mono"
+                android:letterSpacing="0.13"
+                android:text="RECENT"
+                android:paddingVertical="8dp"
+                android:textAllCaps="true"
+                android:textColor="#ff6600"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/tabAll"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="20dp"
+                android:fontFamily="@font/jetbrains_mono"
+                android:letterSpacing="0.13"
+                android:text="ALL FILES"
+                android:paddingVertical="8dp"
+                android:textAllCaps="true"
+                android:textColor="@color/text_dim"
+                android:textSize="11sp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <!-- Search toggle -->
+            <ImageView
+                android:id="@+id/btn_search_toggle"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_icon_btn"
+                android:padding="8dp"
+                android:src="@drawable/ic_search"
+                app:tint="@color/text_dim" />
+
+            <!-- View toggle (All Files only) -->
+            <ImageView
+                android:id="@+id/viewToggle"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_icon_btn"
+                android:padding="8dp"
+                android:src="@drawable/ic_list_view"
+                app:tint="@color/text_dim" />
+
+            <!-- Sort (All Files only) -->
+            <ImageView
+                android:id="@+id/sortButton"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_icon_btn"
+                android:padding="8dp"
+                android:src="@drawable/ic_dots_horizontal"
+                app:tint="@color/text_dim" />
+        </LinearLayout>
+
+        <!-- Selection bar (replaces normalHeader when selecting) -->
+        <LinearLayout
+            android:id="@+id/selbar"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/btn_sel_exit"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_icon_btn"
+                android:padding="9dp"
+                android:src="@drawable/ic_close"
+                app:tint="@color/text_dim" />
+
+            <TextView
+                android:id="@+id/sel_count"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:fontFamily="@font/inter"
+                android:text="0 selected"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <ImageView
+                android:id="@+id/btn_sel_all"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_icon_btn"
+                android:padding="9dp"
+                android:src="@drawable/ic_select_all"
+                app:tint="@color/text_dim" />
+        </LinearLayout>
+
+        <!-- Search box (hidden by default) -->
+        <LinearLayout
+            android:id="@+id/search_wrap"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginHorizontal="20dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_search_box"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="6dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:src="@drawable/ic_search"
+                app:tint="@color/text_faint" />
+
+            <EditText
+                android:id="@+id/searchEdit"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@null"
+                android:fontFamily="@font/inter"
+                android:hint="Search filenames…"
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:paddingStart="10dp"
+                android:singleLine="true"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_faint"
+                android:textSize="13sp" />
+
+            <ImageView
+                android:id="@+id/btn_search_close"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:padding="8dp"
+                android:src="@drawable/ic_close"
+                app:tint="@color/text_dim" />
+        </LinearLayout>
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <!-- Main library list -->
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-        android:id="@+id/swipe_refresh"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/all_files_header">
+        android:id="@+id/swipeRefresh"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
             <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/library_recycler"
+                android:id="@+id/libraryRecycler"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingTop="@dimen/spacing_xs"
-                android:paddingBottom="@dimen/spacing_xs" />
+                android:paddingTop="8dp"
+                android:paddingBottom="96dp" />
 
-            <!-- Empty state (no PDFs found) -->
+            <!-- Empty state -->
             <LinearLayout
-                android:id="@+id/empty_state"
-                android:layout_width="wrap_content"
+                android:id="@+id/emptyState"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="@dimen/spacing_xl"
+                android:padding="32dp"
                 android:visibility="gone">
 
                 <ImageView
-                    android:layout_width="72dp"
-                    android:layout_height="72dp"
-                    android:contentDescription="@string/library_empty_title"
-                    android:src="@drawable/ic_document" />
+                    android:id="@+id/emptyIcon"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_empty_icon"
+                    android:padding="14dp"
+                    android:src="@drawable/ic_folder_open"
+                    app:tint="@color/text_dim" />
 
                 <TextView
+                    android:id="@+id/emptyTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_md"
-                    android:fontFamily="@font/syncopate_bold"
-                    android:gravity="center"
-                    android:text="@string/library_empty_title"
+                    android:fontFamily="@font/inter"
+                    android:text="No PDF files found"
                     android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_xl" />
+                    android:textSize="16sp" />
 
                 <TextView
+                    android:id="@+id/emptyDesc"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_sm"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="@font/inter"
                     android:gravity="center"
-                    android:lineSpacingExtra="2dp"
-                    android:text="@string/library_empty_message"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="@dimen/text_md" />
+                    android:text="Open a PDF to get started, or browse your files."
+                    android:textColor="@color/text_dim"
+                    android:textSize="13sp" />
 
-                <!-- Empty-state "Browse Files" action — triggers the in-app file explorer -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/open_picker_button"
+                <Button
+                    android:id="@+id/openPickerButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_md"
-                    android:backgroundTint="@color/accent"
-                    android:text="@string/library_browse_files"
-                    android:textColor="@color/text_on_accent" />
+                    android:layout_height="44dp"
+                    android:layout_marginTop="20dp"
+                    android:backgroundTint="#ff6600"
+                    android:fontFamily="@font/inter"
+                    android:text="Browse Files"
+                    android:textColor="#000000" />
             </LinearLayout>
         </FrameLayout>
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
-    <!--
-        FAB: bottom-right corner.
-        Opens the in-app file explorer to browse and pick any PDF directly.
-        The activity-level ad banner sits below the fragment container, so the
-        FAB is pinned above the bottom of the fragment area only.
-    -->
+    <!-- Selection action bar -->
+    <LinearLayout
+        android:id="@+id/actionbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="#0a0a0a"
+        android:orientation="horizontal"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/btn_remove_all"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="10dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_action_btn"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:src="@drawable/ic_trash"
+                app:tint="@color/text_primary" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFamily="@font/inter"
+                android:text="Remove all"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/btn_remove_sel"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_action_btn_danger"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:src="@drawable/ic_trash"
+                app:tint="#ff5a5f" />
+
+            <TextView
+                android:id="@+id/btn_remove_sel_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFamily="@font/inter"
+                android:text="Remove selected"
+                android:textColor="#ff5a5f"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- FAB -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fab_browse"
+        android:id="@+id/fabBrowse"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="@dimen/spacing_md"
-        android:layout_marginBottom="@dimen/spacing_md"
-        android:backgroundTint="@color/accent"
-        android:contentDescription="@string/library_browse_files"
-        android:src="@drawable/ic_folder_open"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:tint="@color/text_on_accent" />
+        android:layout_gravity="bottom|end"
+        android:layout_margin="18dp"
+        android:layout_marginBottom="80dp"
+        app:backgroundTint="#ff6600"
+        app:srcCompat="@drawable/ic_folder_open"
+        app:tint="#000000" />
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

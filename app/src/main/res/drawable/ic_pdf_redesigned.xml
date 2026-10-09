@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="50dp"
+    android:viewportWidth="40"
+    android:viewportHeight="50">
+    <path
+        android:fillColor="#161616"
+        android:strokeColor="#2a2a2a"
+        android:strokeWidth="1"
+        android:pathData="M1,1 H29 L39,11 V49 H1 Z" />
+    <path
+        android:fillColor="#2a2a2a"
+        android:pathData="M29,1 V11 H39 Z" />
+    <!-- Ribbon-swirl mark -->
+    <path
+        android:strokeColor="#E5342B"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M 18,22 C 14,22 12,25 12,28 C 12,31 14,33 17,33 C 15,35 13,37 11,40 M 17,33 C 20,33 23,35 23,38 C 23,41 20,42 17,40" />
+    <!-- Solid colored band -->
+    <path
+        android:fillColor="#E5342B"
+        android:pathData="M1,42 H39 V49 H1 Z" />
+</vector>

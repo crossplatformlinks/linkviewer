@@ -12,12 +12,6 @@
         tools:layout="@layout/fragment_library" />
 
     <fragment
-        android:id="@+id/recentFragment"
-        android:name="com.linkecosystem.linkviewer.ui.library.RecentFragment"
-        android:label="@string/nav_recent"
-        tools:layout="@layout/fragment_library" />
-
-    <fragment
         android:id="@+id/bookmarksFragment"
         android:name="com.linkecosystem.linkviewer.ui.library.BookmarksFragment"
         android:label="@string/nav_bookmarks"
@@ -41,4 +35,3 @@
         android:label="@string/permission_title"
         tools:layout="@layout/fragment_permission_rationale" />
 </navigation>
-
