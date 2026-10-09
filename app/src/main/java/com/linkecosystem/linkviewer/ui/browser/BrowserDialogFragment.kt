@@ -1666,6 +1666,9 @@ class BrowserDialogFragment : DialogFragment() {
         val dm = resources.displayMetrics
         dlg.window?.setLayout((dm.widthPixels * 0.88).toInt(), (dm.heightPixels * 0.75).toInt())
 
+                // Capture picture once on main thread
+        val picture = try { wv.capturePicture() } catch(e: Exception) { null }
+
         fun generatePdf() {
             progressBar.visibility = android.view.View.VISIBLE
             recyclerView.visibility = android.view.View.GONE
@@ -1675,32 +1678,51 @@ class BrowserDialogFragment : DialogFragment() {
             pdfRenderer?.close()
             pdfRenderer = null
 
+            if (picture == null || picture.width <= 0 || picture.height <= 0) {
+                showBrToast("Failed to capture page.")
+                progressBar.visibility = android.view.View.GONE
+                return
+            }
+
             val isPortrait = styleSpinner.selectedItemPosition == 0
             val isA4 = sizeSpinner.selectedItemPosition == 0
 
-            val mediaSize = if (isA4) {
-                if (isPortrait) android.print.PrintAttributes.MediaSize.ISO_A4 else android.print.PrintAttributes.MediaSize.ISO_A4.asLandscape()
-            } else {
-                if (isPortrait) android.print.PrintAttributes.MediaSize.NA_LETTER else android.print.PrintAttributes.MediaSize.NA_LETTER.asLandscape()
-            }
-
-            val attributes = android.print.PrintAttributes.Builder()
-                .setMediaSize(mediaSize)
-                .setResolution(android.print.PrintAttributes.Resolution("pdf", "pdf", 600, 600))
-                .setMinMargins(android.print.PrintAttributes.Margins.NO_MARGINS)
-                .build()
+            val pageWidth = if (isA4) (if (isPortrait) 595 else 842) else (if (isPortrait) 612 else 792)
+            val pageHeight = if (isA4) (if (isPortrait) 842 else 595) else (if (isPortrait) 792 else 612)
 
             val tempFile = java.io.File(ctx.cacheDir, "temp_preview.pdf")
             tempPdfFile = tempFile
 
-            val printAdapter = wv.createPrintDocumentAdapter("print_job")
-            
-            val pdfPrint = android.print.PdfPrint(attributes)
-            pdfPrint.print(printAdapter, tempFile, object : android.print.PdfPrint.Callback {
-                override fun onSuccess(file: java.io.File) {
+            Thread {
+                try {
+                    val pdfDoc = android.graphics.pdf.PdfDocument()
+                    val scale = pageWidth.toFloat() / picture.width
+                    val scaledDocHeight = (picture.height * scale)
+                    val numPages = Math.ceil((scaledDocHeight / pageHeight).toDouble()).toInt().coerceAtLeast(1)
+
+                    for (i in 0 until numPages) {
+                        val info = android.graphics.pdf.PdfDocument.PageInfo.Builder(pageWidth, pageHeight, i + 1).create()
+                        val page = pdfDoc.startPage(info)
+                        val canvas = page.canvas
+                        
+                        canvas.drawColor(android.graphics.Color.WHITE)
+                        canvas.save()
+                        canvas.translate(0f, -(i * pageHeight).toFloat())
+                        canvas.scale(scale, scale)
+                        picture.draw(canvas)
+                        canvas.restore()
+                        
+                        pdfDoc.finishPage(page)
+                    }
+
+                    java.io.FileOutputStream(tempFile).use { out ->
+                        pdfDoc.writeTo(out)
+                    }
+                    pdfDoc.close()
+
                     activity?.runOnUiThread {
                         try {
-                            val fd = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+                            val fd = android.os.ParcelFileDescriptor.open(tempFile, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
                             pdfRenderer = android.graphics.pdf.PdfRenderer(fd)
                             recyclerView.adapter = PdfPreviewAdapter(pdfRenderer!!)
                             progressBar.visibility = android.view.View.GONE
@@ -1712,15 +1734,13 @@ class BrowserDialogFragment : DialogFragment() {
                             progressBar.visibility = android.view.View.GONE
                         }
                     }
-                }
-
-                override fun onFailure(error: String) {
-                    activity?.runOnUiThread { 
-                        showBrToast("Print failed: $error")
+                } catch (e: Exception) {
+                    activity?.runOnUiThread {
+                        showBrToast("PDF generation failed: ${e.message}")
                         progressBar.visibility = android.view.View.GONE
                     }
                 }
-            })
+            }.start()
         }
 
         var initialized = false

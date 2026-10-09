@@ -14,7 +14,7 @@ class PdfPrint(
 
     fun print(printAdapter: PrintDocumentAdapter, path: File, callback: Callback) {
         printAdapter.onLayout(
-            null,
+            PrintAttributes.Builder().build(),
             printAttributes,
             CancellationSignal(),
             object : PrintDocumentAdapter.LayoutResultCallback() {
