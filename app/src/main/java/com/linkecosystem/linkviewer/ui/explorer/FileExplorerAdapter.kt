@@ -62,22 +62,30 @@ class FileExplorerAdapter(
             val dateStr = Formatters.relativeTimestamp(file.lastModified)
             binding.fileMetadata.text = "$sizeStr · Modified $dateStr"
             
-            val isPdf = file.file.name.lowercase().endsWith(".pdf")
-            if (isPdf) {
+            val lowerName = file.file.name.lowercase()
+            val isPdf = lowerName.endsWith(".pdf")
+            val isPptx = lowerName.endsWith(".pptx")
+            val isSupported = isPdf || isPptx
+
+            val iconView = binding.root.findViewById<android.widget.ImageView>(com.linkecosystem.linkviewer.R.id.file_icon)
+            if (isSupported) {
                 binding.root.alpha = 1.0f
                 binding.root.isClickable = true
                 binding.radioButton.isEnabled = true
                 
-                // Color PDF icon
-                val iconView = binding.root.findViewById<android.widget.ImageView>(com.linkecosystem.linkviewer.R.id.file_icon)
-                iconView?.setColorFilter(androidx.core.content.ContextCompat.getColor(binding.root.context, com.linkecosystem.linkviewer.R.color.accent))
+                if (isPptx) {
+                    iconView?.setImageResource(com.linkecosystem.linkviewer.R.drawable.ic_pptx_redesigned)
+                    iconView?.clearColorFilter()
+                } else {
+                    iconView?.setImageResource(com.linkecosystem.linkviewer.R.drawable.ic_document)
+                    iconView?.setColorFilter(androidx.core.content.ContextCompat.getColor(binding.root.context, com.linkecosystem.linkviewer.R.color.accent))
+                }
             } else {
                 binding.root.alpha = 0.5f
                 binding.root.isClickable = false
                 binding.radioButton.isEnabled = false
                 
-                // Keep default gray icon
-                val iconView = binding.root.findViewById<android.widget.ImageView>(com.linkecosystem.linkviewer.R.id.file_icon)
+                iconView?.setImageResource(com.linkecosystem.linkviewer.R.drawable.ic_document)
                 iconView?.clearColorFilter()
             }
             
@@ -85,19 +93,17 @@ class FileExplorerAdapter(
             binding.radioButton.isChecked = isSelected
             
             binding.root.setOnClickListener {
-                if (isPdf) {
-                    val previouslySelected = selectedUri
+                if (isSupported) {
                     selectedUri = Uri.fromFile(file.file)
                     onFileClick(file)
-                    notifyDataSetChanged() // Force rebind for visual selection update
+                    notifyDataSetChanged()
                 }
             }
             binding.radioButton.setOnClickListener {
-                if (isPdf) {
-                    val previouslySelected = selectedUri
+                if (isSupported) {
                     selectedUri = Uri.fromFile(file.file)
                     onFileClick(file)
-                    notifyDataSetChanged() // Force rebind for visual selection update
+                    notifyDataSetChanged()
                 }
             }
         }

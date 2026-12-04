@@ -16,7 +16,7 @@ data class DownloadEntry(
 )
 
 class BrowserDownloadDb(context: Context) :
-    SQLiteOpenHelper(context, "browser_downloads.db", null, 2) {
+    SQLiteOpenHelper(context, "browser_downloads.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(

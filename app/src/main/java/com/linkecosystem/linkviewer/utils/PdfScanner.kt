@@ -24,6 +24,7 @@ object PdfScanner {
     )
 
     private const val MIME_PDF = "application/pdf"
+    private const val MIME_PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 
     private val projection = arrayOf(
         MediaStore.Files.FileColumns._ID,
@@ -36,12 +37,12 @@ object PdfScanner {
     private val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
 
     /**
-     * Queries every external volume for PDF files.
+     * Queries every external volume for PDF and PPTX files.
      */
     fun scanPdfs(resolver: ContentResolver): List<ScannedPdf> {
         val result = mutableListOf<ScannedPdf>()
-        val selection = "${MediaStore.Files.FileColumns.MIME_TYPE} = ?"
-        val args = arrayOf(MIME_PDF)
+        val selection = "${MediaStore.Files.FileColumns.MIME_TYPE} IN (?, ?) OR ${MediaStore.Files.FileColumns.DISPLAY_NAME} LIKE '%.pdf' OR ${MediaStore.Files.FileColumns.DISPLAY_NAME} LIKE '%.pptx'"
+        val args = arrayOf(MIME_PDF, MIME_PPTX)
 
         resolver.query(
             collection,

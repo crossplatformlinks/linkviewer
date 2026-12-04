@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#00000000" /> <!-- implicit or surface? Spec: two 34x34 radius-10 icon buttons. It doesn't specify fill. Let's make it transparent but rippled -->
+    <corners android:radius="10dp" />
+</shape>

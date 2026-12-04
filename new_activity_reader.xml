@@ -1,0 +1,428 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0A0A0A">
+
+    <com.rajat.pdfviewer.PdfRendererView
+        android:id="@+id/pdfView"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- TOOLBAR -->
+    <LinearLayout
+        android:id="@+id/reader_toolbar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="#000000"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="10dp"
+        android:gravity="center_vertical"
+        android:elevation="4dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ImageButton
+            android:id="@+id/btn_back"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_icon_btn_surface2"
+            android:contentDescription="@string/cd_back"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="#9A9A97" />
+
+        <TextView
+            android:id="@+id/reader_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:fontFamily="@font/inter"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textColor="#F5F5F3"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/progress_chip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_progress_chip_orange"
+            android:fontFamily="@font/jetbrains_mono"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:textColor="#FF6600"
+            android:textStyle="bold"
+            android:textSize="10.5sp" />
+
+        <ImageButton
+            android:id="@+id/btn_contents"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_icon_btn_surface2"
+            android:src="@drawable/ic_list_view"
+            app:tint="#9A9A97" />
+
+        <ImageButton
+            android:id="@+id/btn_search"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_icon_btn_surface2"
+            android:src="@drawable/ic_search"
+            app:tint="#9A9A97" />
+
+        <ImageButton
+            android:id="@+id/btn_overflow"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/bg_icon_btn_surface2"
+            android:src="@drawable/ic_more_vert"
+            app:tint="#9A9A97" />
+    </LinearLayout>
+
+    <View
+        android:id="@+id/toolbar_divider"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:background="#11FFFFFF"
+        android:elevation="4dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/reader_toolbar" />
+
+    <View
+        android:id="@+id/progress_track_bg"
+        android:layout_width="0dp"
+        android:layout_height="2dp"
+        android:elevation="4dp"
+        android:background="@android:color/transparent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/toolbar_divider" />
+
+    <View
+        android:id="@+id/progress_track_fill"
+        android:layout_width="0dp"
+        android:layout_height="2dp"
+        android:background="#FF6600"
+        android:elevation="5dp"
+        app:layout_constraintEnd_toEndOf="@id/progress_track_bg"
+        app:layout_constraintStart_toStartOf="@id/progress_track_bg"
+        app:layout_constraintHorizontal_bias="0.0"
+        app:layout_constraintWidth_percent="0.0"
+        app:layout_constraintTop_toBottomOf="@id/toolbar_divider" />
+
+    <View
+        android:id="@+id/progress_track_touch"
+        android:layout_width="0dp"
+        android:layout_height="24dp"
+        android:background="@android:color/transparent"
+        android:elevation="6dp"
+        app:layout_constraintEnd_toEndOf="@id/progress_track_bg"
+        app:layout_constraintStart_toStartOf="@id/progress_track_bg"
+        app:layout_constraintTop_toBottomOf="@id/reader_toolbar" />
+        
+    <!-- Docked Search Bar (dynamically populated or visible) -->
+    <LinearLayout
+        android:id="@+id/search_bar_dock"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="#0D0D0D"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="10dp"
+        android:elevation="4dp"
+        android:gravity="center_vertical"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/toolbar_divider">
+        <!-- We will populate this in Kotlin or add here -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_search_pill"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="6dp"
+            android:layout_marginEnd="8dp">
+            
+            <ImageView
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:src="@drawable/ic_search"
+                android:layout_marginEnd="8dp"
+                app:tint="#FF6600" />
+                
+            <EditText
+                android:id="@+id/search_input"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@null"
+                android:fontFamily="@font/inter"
+                android:textSize="13sp"
+                android:textColor="#F5F5F3"
+                android:textColorHint="#5C5C59"
+                android:hint="Search"
+                android:singleLine="true"
+                android:imeOptions="actionSearch" />
+                
+            <TextView
+                android:id="@+id/search_counter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_search_counter"
+                android:fontFamily="@font/jetbrains_mono"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:textColor="#5C5C59"
+                android:textSize="10.5sp"
+                android:text="0/0" />
+        </LinearLayout>
+        
+        <ImageButton
+            android:id="@+id/btn_search_prev"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_search_nav_btn"
+            android:src="@drawable/ic_chevron_up"
+            app:tint="#9A9A97" />
+            
+        <ImageButton
+            android:id="@+id/btn_search_next"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_search_nav_btn"
+            android:src="@drawable/ic_chevron_down"
+            app:tint="#9A9A97" />
+            
+        <TextView
+            android:id="@+id/btn_search_done"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_search_done_btn"
+            android:fontFamily="@font/inter"
+            android:gravity="center"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="Done"
+            android:textColor="#1A0D00"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <View
+        android:id="@+id/search_bar_divider"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:background="#11FFFFFF"
+        android:elevation="4dp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/search_bar_dock" />
+
+    <!-- Docked Panel -->
+    <LinearLayout
+        android:id="@+id/docked_panel"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="#0A0A0A"
+        android:orientation="vertical"
+        android:elevation="4dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/toolbar_divider">
+        
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="18dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="12dp">
+            
+            <TextView
+                android:id="@+id/panel_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/syncopate_bold"
+                android:text="CONTENTS"
+                android:textColor="#F5F5F3"
+                android:textSize="13sp"
+                android:layout_marginEnd="8dp" />
+                
+            <TextView
+                android:id="@+id/panel_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_progress_chip_orange"
+                android:fontFamily="@font/jetbrains_mono"
+                android:paddingStart="9dp"
+                android:paddingEnd="9dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:textColor="#FF6600"
+                android:textSize="10.5sp" />
+                
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+                
+            <ImageButton
+                android:id="@+id/btn_panel_close"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_icon_btn_surface2"
+                android:src="@drawable/ic_close"
+                app:tint="#9A9A97" />
+        </LinearLayout>
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#11FFFFFF" />
+            
+        <EditText
+            android:id="@+id/panel_filter"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:layout_margin="16dp"
+            android:background="@drawable/bg_search_pill"
+            android:drawableStart="@drawable/ic_search"
+            android:drawablePadding="8dp"
+            android:drawableTint="#5C5C59"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:fontFamily="@font/inter"
+            android:textColor="#F5F5F3"
+            android:textColorHint="#5C5C59"
+            android:textSize="12.5sp"
+            android:hint="Filter..."
+            android:singleLine="true" />
+            
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/panel_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingStart="12dp"
+            android:paddingEnd="16dp" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/btn_prev_page"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/bg_elevated_md"
+        android:elevation="8dp"
+        android:src="@drawable/ic_chevron_up"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/ad_banner_container"
+        app:layout_constraintStart_toStartOf="parent"
+        app:tint="#F5F5F3" />
+
+    <ImageButton
+        android:id="@+id/btn_next_page"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_elevated_md"
+        android:elevation="8dp"
+        android:src="@drawable/ic_chevron_down"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/btn_prev_page"
+        app:layout_constraintStart_toStartOf="parent"
+        app:tint="#F5F5F3" />
+
+    <include
+        android:id="@+id/ad_banner_container"
+        layout="@layout/view_ad_banner"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/banner_height"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <FrameLayout
+        android:id="@+id/fab_focus"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:background="@drawable/bg_floating_btn"
+        android:elevation="12dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="118dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+        <ImageView
+            android:layout_width="17dp"
+            android:layout_height="17dp"
+            android:layout_gravity="center"
+            android:src="@drawable/ic_select_mode"
+            app:tint="#FF6600" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/fab_browser"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:background="@drawable/bg_floating_btn"
+        android:elevation="12dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="10dp"
+        app:layout_constraintBottom_toTopOf="@id/fab_focus"
+        app:layout_constraintEnd_toEndOf="parent">
+        <ImageView
+            android:layout_width="17dp"
+            android:layout_height="17dp"
+            android:layout_gravity="center"
+            android:src="@drawable/ic_globe"
+            app:tint="#FF6600" />
+    </FrameLayout>
+
+    <View
+        android:id="@+id/immersive_progress_track_fill"
+        android:layout_width="0dp"
+        android:layout_height="2dp"
+        android:background="#22FF6600"
+        android:elevation="3dp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintHorizontal_bias="0.0"
+        app:layout_constraintWidth_percent="0.0"
+        app:layout_constraintTop_toTopOf="parent" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

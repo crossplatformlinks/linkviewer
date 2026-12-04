@@ -51,6 +51,49 @@ import com.linkecosystem.linkviewer.databinding.ViewAnnotationActionPopupBinding
  * search, bookmarks, per-file night/sepia rendering and the always-visible
  * fixed AdMob banner strip below the canvas.
  */
+
+import android.graphics.Canvas
+import androidx.core.content.res.ResourcesCompat
+import androidx.recyclerview.widget.RecyclerView
+import android.graphics.Rect
+
+class PageDecoration(val context: Context, private val totalPages: () -> Int) : RecyclerView.ItemDecoration() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#8F9193")
+        textSize = 9f * context.resources.displayMetrics.scaledDensity
+        try {
+            typeface = ResourcesCompat.getFont(context, R.font.jetbrains_mono)
+        } catch (e: Exception) {}
+    }
+    
+    private val density = context.resources.displayMetrics.density
+    private val space8 = (8 * density).toInt()
+    private val space18 = (18 * density).toInt()
+
+    override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+        val position = parent.getChildAdapterPosition(view)
+        outRect.left = space8
+        outRect.right = space8
+        outRect.bottom = if (position == (totalPages() - 1)) space18 else space8
+        if (position == 0) outRect.top = space8 else outRect.top = 0
+    }
+
+    override fun onDrawOver(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
+        for (i in 0 until parent.childCount) {
+            val child = parent.getChildAt(i)
+            val pos = parent.getChildAdapterPosition(child)
+            if (pos == RecyclerView.NO_POSITION) continue
+            
+            val text = "${pos + 1}"
+            val textWidth = paint.measureText(text)
+            
+            val x = child.right - (14 * density) - textWidth
+            val y = child.bottom - (10 * density)
+            c.drawText(text, x, y, paint)
+        }
+    }
+}
+
 class ReaderActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityReaderBinding
@@ -114,6 +157,12 @@ class ReaderActivity : AppCompatActivity() {
                 totalPages = pdf.totalPageCount
                 viewModel.setPageCount(totalPages)
                 attachCanvasRevealListener()
+
+                binding.pdfView.recyclerView.apply {
+                    while (itemDecorationCount > 0) removeItemDecorationAt(0)
+                    addItemDecoration(PageDecoration(this@ReaderActivity) { totalPages })
+                }
+
 
                 binding.pdfView.recyclerView.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
                     override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
@@ -205,12 +254,10 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun refreshSearchStatusIfOpen() {
-        val binding = activeSearchBinding ?: return
-        if (searchMatches.isEmpty()) return
-        // Keep "Match x of y" in sync as the user scrolls pages directly.
+        if (!binding.searchBarDock.isVisible || searchMatches.isEmpty()) return
         val idx = searchMatches.indexOfFirst { it.page == currentPage }
         if (idx >= 0) searchIndex = idx
-        updateSearchStatus(binding)
+        updateSearchStatus()
     }
 
     // ------------------------------------------------------------------ chrome
@@ -313,6 +360,11 @@ class ReaderActivity : AppCompatActivity() {
     private fun attachCanvasRevealListener() {
         if (revealListenerAttached) return
         revealListenerAttached = true
+        
+        binding.pdfView.recyclerView.apply {
+            while (itemDecorationCount > 0) removeItemDecorationAt(0)
+            addItemDecoration(PageDecoration(this@ReaderActivity) { totalPages })
+        }
         
         gestureDetector = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
@@ -451,40 +503,36 @@ class ReaderActivity : AppCompatActivity() {
 
 
     private fun showSearchDialog() {
-        val dialogBinding = DialogSearchBinding.inflate(layoutInflater)
-        val adapter = SearchResultAdapter { match ->
-            binding.pdfView.jumpToPage(match.page, smoothScroll = true)
-            searchIndex = searchMatches.indexOf(match)
-            updateSearchStatus(dialogBinding)
-        }
-        dialogBinding.searchResults.layoutManager = LinearLayoutManager(this)
-        dialogBinding.searchResults.adapter = adapter
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.reader_search_in_doc)
-            .setView(dialogBinding.root)
-            .setNegativeButton(R.string.close) { d, _ -> d.dismiss() }
-            .create()
-        activeSearchDialog = dialog
-        activeSearchBinding = dialogBinding
-        dialog.setOnDismissListener {
-            activeSearchDialog = null
-            activeSearchBinding = null
-        }
-        dialog.show()
-
-        dialogBinding.searchInput.setOnEditorActionListener { _, actionId, _ ->
+        binding.searchBarDock.isVisible = true
+        binding.dockedPanel.isVisible = false
+        
+        binding.searchInput.setText("")
+        binding.searchCounter.text = "0/0"
+        searchMatches = emptyList()
+        searchIndex = -1
+        
+        binding.searchInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                runSearch(dialogBinding, adapter)
+                runSearch()
                 true
             } else false
         }
-        dialogBinding.searchPrev.setOnClickListener { navigateMatch(-1) }
-        dialogBinding.searchNext.setOnClickListener { navigateMatch(1) }
+        
+        binding.btnSearchPrev.setOnClickListener { navigateMatch(-1) }
+        binding.btnSearchNext.setOnClickListener { navigateMatch(1) }
+        binding.btnSearchDone.setOnClickListener {
+            binding.searchBarDock.isVisible = false
+            searchMatches = emptyList()
+            searchIndex = -1
+        }
+        
+        binding.searchInput.requestFocus()
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        imm.showSoftInput(binding.searchInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
     }
 
-    private fun runSearch(dialogBinding: DialogSearchBinding, adapter: SearchResultAdapter) {
-        val query = dialogBinding.searchInput.text?.toString()?.trim().orEmpty()
+    private fun runSearch() {
+        val query = binding.searchInput.text?.toString()?.trim().orEmpty()
         if (query.isEmpty()) return
         lifecycleScope.launch {
             val matches = withContext(Dispatchers.IO) {
@@ -492,9 +540,7 @@ class ReaderActivity : AppCompatActivity() {
             }
             searchMatches = matches
             searchIndex = if (matches.isEmpty()) -1 else 0
-            adapter.setQuery(query)
-            adapter.submitList(matches)
-            updateSearchStatus(dialogBinding)
+            updateSearchStatus()
             if (matches.isNotEmpty()) {
                 binding.pdfView.jumpToPage(matches[0].page, smoothScroll = true)
             }
@@ -509,11 +555,11 @@ class ReaderActivity : AppCompatActivity() {
         // status is updated on next page change via handlePageChanged
     }
 
-    private fun updateSearchStatus(dialogBinding: DialogSearchBinding) {
-        dialogBinding.searchStatus.text = if (searchMatches.isEmpty()) {
-            getString(R.string.reader_no_search_matches)
+    private fun updateSearchStatus() {
+        if (searchMatches.isEmpty()) {
+            binding.searchCounter.text = "0/0"
         } else {
-            getString(R.string.reader_search_match, searchIndex + 1, searchMatches.size)
+            binding.searchCounter.text = "${searchIndex + 1}/${searchMatches.size}"
         }
     }
 
@@ -737,41 +783,101 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun showPopupMenu(anchor: View) {
-        val popup = PopupMenu(this, anchor)
-        popup.inflate(R.menu.reader_menu)
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.action_night_mode -> {
-                    val current = viewModel.effectiveSettings.value.colorMode
-                    viewModel.setColorMode(
-                        if (current == ColorMode.NIGHT) ColorMode.DARK else ColorMode.NIGHT
-                    )
-                    true
-                }
-                R.id.action_page_overview -> { showThumbnailsSheet(); true }
-                R.id.action_jump_to_page -> { showJumpToPageDialog(); true }
-                R.id.action_bookmark_this_page -> { toggleBookmark(); true }
-                R.id.action_bookmarks -> { showBookmarksSheet(); true }
-                R.id.action_file_settings -> { showFileSettingsSheet(); true }
-                R.id.action_share -> { sharePdf(); true }
-                R.id.action_open_with -> { openWith(); true }
-                else -> false
-            }
+        val popupView = layoutInflater.inflate(R.layout.popup_overflow_menu, null)
+        val popup = PopupWindow(popupView, (212 * resources.displayMetrics.density).toInt(), android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        popup.elevation = 24f
+        
+        // Dim background slightly. We can do this by setting a dim behind the popup, or by dimming the root view.
+        // Spec says: "the page behind it is dimmed with black at 55% and slightly blurred"
+        val root = window.decorView.rootView
+        val dimView = View(this).apply {
+            setBackgroundColor(android.graphics.Color.parseColor("#8C000000")) // 55% black
         }
-        popup.show()
+        val params = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+        addContentView(dimView, params)
+        
+        popup.setOnDismissListener {
+            (dimView.parent as? android.view.ViewGroup)?.removeView(dimView)
+        }
+        
+        popupView.findViewById<View>(R.id.action_bookmark_this_page).setOnClickListener {
+            toggleBookmark()
+            popup.dismiss()
+        }
+        popupView.findViewById<View>(R.id.action_bookmarks).setOnClickListener {
+            showBookmarksSheet()
+            popup.dismiss()
+        }
+        popupView.findViewById<View>(R.id.action_jump_to_page).setOnClickListener {
+            showJumpToPageDialog()
+            popup.dismiss()
+        }
+        popupView.findViewById<View>(R.id.action_page_overview).setOnClickListener {
+            showThumbnailsSheet()
+            popup.dismiss()
+        }
+        
+        val nightSwitch = popupView.findViewById<android.widget.Switch>(R.id.switch_night_mode)
+        nightSwitch.isChecked = viewModel.effectiveSettings.value.colorMode == ColorMode.NIGHT
+        popupView.findViewById<View>(R.id.action_night_mode).setOnClickListener {
+            val current = viewModel.effectiveSettings.value.colorMode
+            viewModel.setColorMode(if (current == ColorMode.NIGHT) ColorMode.DARK else ColorMode.NIGHT)
+            popup.dismiss()
+        }
+        
+        popupView.findViewById<View>(R.id.action_file_settings).setOnClickListener {
+            showFileSettingsSheet()
+            popup.dismiss()
+        }
+        popupView.findViewById<View>(R.id.action_share).setOnClickListener {
+            sharePdf()
+            popup.dismiss()
+        }
+        popupView.findViewById<View>(R.id.action_open_with).setOnClickListener {
+            openWith()
+            popup.dismiss()
+        }
+        
+        val xoff = -(12 * resources.displayMetrics.density).toInt()
+        val yoff = (12 * resources.displayMetrics.density).toInt()
+        popup.showAsDropDown(anchor, xoff, yoff, android.view.Gravity.END)
+    }
+
+    
+    private var panelAdapter: DockedPanelAdapter? = null
+
+    private fun showDockedPanel(isBookmarks: Boolean, items: List<Any>) {
+        binding.dockedPanel.isVisible = true
+        binding.searchBarDock.isVisible = false
+        
+        binding.panelTitle.text = if (isBookmarks) "BOOKMARKS" else "CONTENTS"
+        binding.panelCount.text = items.size.toString()
+        binding.panelFilter.hint = if (isBookmarks) "Filter bookmarks…" else "Filter contents…"
+        binding.panelFilter.setText("")
+        
+        panelAdapter = DockedPanelAdapter(isBookmarks, items) { page ->
+            binding.pdfView.jumpToPage(page, smoothScroll = true)
+            binding.dockedPanel.isVisible = false
+        }
+        binding.panelList.layoutManager = LinearLayoutManager(this)
+        binding.panelList.adapter = panelAdapter
+        
+        binding.btnPanelClose.setOnClickListener {
+            binding.dockedPanel.isVisible = false
+        }
+        
+        binding.panelFilter.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                panelAdapter?.filter(s?.toString() ?: "")
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
     }
 
     private fun showContentsSheet() {
         val outline = viewModel.getContents()
-        val sheet = ContentsBottomSheet().apply {
-            configure(outline, currentPage)
-            setListener(object : ContentsBottomSheet.Listener {
-                override fun onPageClick(page: Int) {
-                    binding.pdfView.jumpToPage(page, smoothScroll = true)
-                }
-            })
-        }
-        sheet.show(supportFragmentManager, ContentsBottomSheet.TAG)
+        showDockedPanel(false, outline)
     }
 
     private fun showFileSettingsSheet() {
@@ -798,15 +904,8 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun showBookmarksSheet() {
-        val sheet = BookmarksBottomSheet().apply {
-            submit(viewModel.bookmarks.value)
-            setListener(object : BookmarksBottomSheet.Listener {
-                override fun onBookmarkClick(bookmark: Bookmark) {
-                    binding.pdfView.jumpToPage(bookmark.pageNumber, smoothScroll = true)
-                }
-            })
-        }
-        sheet.show(supportFragmentManager, BookmarksBottomSheet.TAG)
+        val bookmarks = viewModel.bookmarks.value ?: emptyList()
+        showDockedPanel(true, bookmarks)
     }
 
     private fun showThumbnailsSheet() {
@@ -895,6 +994,81 @@ class ReaderActivity : AppCompatActivity() {
             com.linkecosystem.linkviewer.utils.AppLogger.e("Error closing pdf render", e)
         }
         super.onDestroy()
+    }
+
+    
+    private inner class DockedPanelAdapter(
+        private val isBookmarks: Boolean,
+        private var items: List<Any>, // Either PdfContentsExtractor.OutlineEntry or Bookmark
+        private val onPageClick: (Int) -> Unit
+    ) : androidx.recyclerview.widget.RecyclerView.Adapter<DockedPanelAdapter.Holder>() {
+
+        private var filtered = items
+
+        inner class Holder(view: View) : androidx.recyclerview.widget.RecyclerView.ViewHolder(view) {
+            val divider: View = view.findViewById(R.id.row_divider)
+            val title: android.widget.TextView = view.findViewById(R.id.row_title)
+            val page: android.widget.TextView = view.findViewById(R.id.row_page)
+            val container: View = view.findViewById(R.id.row_container)
+            val icon: android.widget.ImageView = view.findViewById(R.id.row_icon)
+        }
+
+        override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): Holder {
+            val view = layoutInflater.inflate(R.layout.item_docked_panel_row, parent, false)
+            return Holder(view)
+        }
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            holder.divider.isVisible = position > 0
+            val item = filtered[position]
+            var targetPage = 0
+            
+            if (isBookmarks) {
+                val b = item as Bookmark
+                holder.title.text = b.label ?: "Page ${b.pageNumber + 1}"
+                targetPage = b.pageNumber
+                holder.icon.setImageResource(R.drawable.ic_bookmark)
+                holder.title.setPadding(0, 0, 0, 0)
+            } else {
+                val o = item as com.linkecosystem.linkviewer.utils.PdfContentsExtractor.OutlineEntry
+                holder.title.text = o.title
+                targetPage = o.page
+                holder.icon.setImageResource(R.drawable.ic_list_view)
+                holder.title.setPadding(o.level * 24, 0, 0, 0)
+            }
+            
+            holder.page.text = (targetPage + 1).toString()
+            
+            val isCurrent = targetPage == currentPage
+            if (isCurrent) {
+                holder.container.setBackgroundColor(android.graphics.Color.parseColor("#22FF6600"))
+            } else {
+                holder.container.setBackgroundResource(0)
+            }
+            
+            holder.itemView.setOnClickListener {
+                onPageClick(targetPage)
+            }
+        }
+
+        override fun getItemCount() = filtered.size
+
+        fun filter(query: String) {
+            filtered = if (query.isEmpty()) {
+                items
+            } else {
+                items.filter {
+                    val title = if (isBookmarks) {
+                        val b = it as Bookmark
+                        b.label ?: "Page ${b.pageNumber + 1}"
+                    } else {
+                        (it as com.linkecosystem.linkviewer.utils.PdfContentsExtractor.OutlineEntry).title
+                    }
+                    title.contains(query, ignoreCase = true)
+                }
+            }
+            notifyDataSetChanged()
+        }
     }
 
     companion object {
